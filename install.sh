@@ -943,7 +943,7 @@ post_install_configuration() {
 	fi
 
 	# Udev rules (system installs only)
-	local rules_src="${PREFIX}/share/doc/${PROJECT_NAME}/examples/21-ledspicer.rules"
+	local rules_src="${PREFIX}/share/doc/ledspicer/examples/21-ledspicer.rules"
 	local rules_dst="/etc/udev/rules.d/21-ledspicer.rules"
 	local udev_desc="Install udev rules (for USB device permissions)"
 	if [[ -f "$rules_dst" ]]; then
@@ -1087,7 +1087,7 @@ update_ledspicerd_service() {
 install_udev_rules() {
 	print_step "Installing udev rules..."
 
-	local rules_src="${PREFIX}/share/doc/${PROJECT_NAME}/examples/21-ledspicer.rules"
+	local rules_src="${PREFIX}/share/doc/ledspicer/examples/21-ledspicer.rules"
 	local rules_dst="/etc/udev/rules.d/21-ledspicer.rules"
 
 	if [[ ! -f "$rules_src" ]]; then
