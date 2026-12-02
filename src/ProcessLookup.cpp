@@ -229,8 +229,7 @@ int main(int argc, char **argv) {
 	signal(SIGQUIT, signalHandler);
 	signal(SIGINT,  signalHandler);
 
-	// Ignored signals.
-	// TODO: reload the configuration on SIGHUP.
+	// Ignored signals, a restart reloads the configuration.
 	signal(SIGHUP,  SIG_IGN);
 	signal(SIGPIPE, SIG_IGN);
 
