@@ -312,9 +312,9 @@ int main(int argc, char **argv) {
 			return EXIT_SUCCESS;
 		}
 
-		// Alternative configuration.
+		// Alternative configuration, absolute because daemon() and the privilege drop change to /.
 		if (commandline == "-c" or commandline == "--config") {
-			configFile = argv[++i];
+			configFile = std::filesystem::absolute(argv[++i]);
 			continue;
 		}
 
@@ -324,9 +324,9 @@ int main(int argc, char **argv) {
 			continue;
 		}
 
-		// Override projects base directory.
+		// Override projects base directory, absolute for the same reason.
 		if (commandline == "-J" or commandline == "--projects-dir") {
-			projectDir = argv[++i];
+			projectDir = std::filesystem::absolute(argv[++i]);
 			continue;
 		}
 
@@ -381,9 +381,6 @@ int main(int argc, char **argv) {
 #ifndef DRY_RUN
 		// Fork before anything starts a thread (libusb, PulseAudio), threads do not survive it.
 		if (DataLoader::getMode() == DataLoader::Modes::Normal) {
-			// daemon() changes to /, command line paths must be absolute by then.
-			configFile = std::filesystem::absolute(configFile);
-			if (not projectDir.empty()) projectDir = std::filesystem::absolute(projectDir);
 			LogDebug("Daemonizing");
 			if (daemon(0, 0) == -1)
 				throw Error("Unable to daemonize");

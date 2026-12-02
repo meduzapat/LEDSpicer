@@ -299,9 +299,9 @@ int main(int argc, char **argv) {
 			return EXIT_SUCCESS;
 		}
 
-		// Alternative configuration.
+		// Alternative configuration, absolute because daemon() changes to /.
 		if (commandline == "-c" or commandline == "--config") {
-			configFile = argv[++i];
+			configFile = std::filesystem::absolute(argv[++i]);
 			continue;
 		}
 
@@ -315,8 +315,6 @@ int main(int argc, char **argv) {
 	Log::initialize(true);
 
 	if (configFile.empty()) configFile = CONFIG_FILE;
-	// daemon() changes to /, the path must be absolute by then.
-	else if (demonize) configFile = std::filesystem::absolute(configFile);
 
 	currentConfigFile = configFile;
 
