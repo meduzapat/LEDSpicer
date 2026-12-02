@@ -108,8 +108,8 @@ public:
 
 protected:
 
-	/// Supported players for this restrictor in the form of P_J => id (player_joystick)
-	Uint8UMap players;
+	/// Supported players for this restrictor in the form of P_J => id (player_joystick), owned by the caller.
+	Uint8UMap& players;
 
 };
 

@@ -22,20 +22,21 @@
 
 #include "Rotator.hpp"
 
-Uint8UMap processPlayerNode(tinyxml2::XMLElement* restrictor) {
-	Uint8UMap playerData;
-	tinyxml2::XMLElement* element = restrictor->FirstChildElement(PLAYER_MAP);
-	if (not element)
-		return playerData;
-	for (; element; element = element->NextSiblingElement(PLAYER_MAP)) {
+void processPlayerNode(tinyxml2::XMLElement* restrictor, Uint8UMap& playerData, bool singleId) {
+	for (tinyxml2::XMLElement* element = restrictor->FirstChildElement(PLAYER_MAP); element; element = element->NextSiblingElement(PLAYER_MAP)) {
 		StringUMap playerAttr = XMLHelper::processNode(element);
 		Utility::checkAttributes(REQUIRED_PARAM_MAP, playerAttr, PLAYER_MAP);
+		const string key(playerAttr["player"] + "_" + playerAttr["joystick"]);
+		// Single id hardware has only one possible id, any configured id is ignored.
+		if (singleId) {
+			playerData.emplace(key, RESTRICTOR_SINGLE_ID);
+			continue;
+		}
 		uint8_t n = Utility::parseNumber(playerAttr["id"], "Invalid value for ID");
 		if (not Utility::verifyValue<uint8_t>(n, 1, UINT8_MAX, false))
 			throw Error("ID must be greater than 0");
-		playerData.emplace(playerAttr["player"] + "_" + playerAttr["joystick"], n);
+		playerData.emplace(key, n);
 	}
-	return playerData;
 }
 
 int main(int argc, char **argv) {
@@ -145,31 +146,32 @@ int main(int argc, char **argv) {
 			throw Error("No restrictors found");
 
 		for (; element; element = element->NextSiblingElement(RESTRICTOR)) {
-			StringUMap restrictorAttr(XMLHelper::processNode(element));
-			Uint8UMap configPlayersData(processPlayerNode(element));
-			if (configPlayersData.empty())
+			if (not element->FirstChildElement(PLAYER_MAP))
 				continue;
+			StringUMap restrictorAttr(XMLHelper::processNode(element));
 			Utility::checkAttributes(REQUIRED_PARAM_RESTRICTOR, restrictorAttr, RESTRICTOR);
-			Restrictor* restrictor = nullptr;
+			Uint8UMap configPlayersData;
+			std::unique_ptr<Restrictor> restrictor;
 			if (restrictorAttr["name"] == ULTRASTIK_NAME) {
-				restrictor = new UltraStik360(restrictorAttr, configPlayersData);
+				restrictor = std::make_unique<UltraStik360>(restrictorAttr, configPlayersData);
 			}
 			else if (restrictorAttr["name"] == SERVOSTIK_NAME) {
-				restrictor = new ServoStik(restrictorAttr, configPlayersData);
+				restrictor = std::make_unique<ServoStik>(restrictorAttr, configPlayersData);
 			}
 			else if (restrictorAttr["name"] == GPWIZ49_NAME) {
-				restrictor = new GPWiz49(restrictorAttr, configPlayersData);
+				restrictor = std::make_unique<GPWiz49>(restrictorAttr, configPlayersData);
 			}
 			else if (restrictorAttr["name"] == GPWIZ40ROTOX_NAME) {
-				restrictor = new GPWiz40RotoX(restrictorAttr, configPlayersData);
+				restrictor = std::make_unique<GPWiz40RotoX>(restrictorAttr, configPlayersData);
 			}
 			else if (restrictorAttr["name"] == TOS428_NAME) {
-				restrictor = new TOS428(restrictorAttr, configPlayersData);
+				restrictor = std::make_unique<TOS428>(restrictorAttr, configPlayersData);
 			}
 			else {
 				LogError("Unknown hardware type " + restrictorAttr["name"]);
 				continue;
 			}
+			processPlayerNode(element, configPlayersData, restrictor->getMaxIds() == RESTRICTOR_SINGLE_ID);
 
 			if (configPlayersData.size() > restrictor->getMaxIds()) {
 				LogDebug(restrictor->getFullName() + " supports only " + to_string(restrictor->getMaxIds()) + " devices");
@@ -197,7 +199,6 @@ int main(int argc, char **argv) {
 			restrictor->rotate(availablePlayersData);
 			availablePlayersData.clear();
 			restrictor->terminate();
-			delete restrictor;
 			sleep_for(std::chrono::milliseconds(250));
 		}
 		// Anything left was requested but matched no restrictor.
