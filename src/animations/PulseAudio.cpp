@@ -185,6 +185,12 @@ void PulseAudio::onContextSetState(pa_context* context, void* userdata) {
 		pa_operation_unref(pa_context_get_server_info(
 			context,
 			[] (pa_context* context, const pa_server_info* info, void* userdata) {
+				// Server up but session not ready (starting or ending): no default sink yet.
+				if (not info or not info->default_sink_name) {
+					LogDebug("PulseAudio default sink not available");
+					scheduleReconnect();
+					return;
+				}
 				source = info->default_sink_name;
 				pa_operation_unref(pa_context_get_sink_info_list(context, onSinkInfo, userdata));
 			},
