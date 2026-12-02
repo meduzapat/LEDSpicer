@@ -47,11 +47,16 @@ public:
 	void run();
 
 	/**
-	 * Stops the main loop.
+	 * Signal handler, stops the main loop.
+	 * Async-signal-safe: only sets flags, the signal is logged after the loop.
+	 * @param signal the received signal.
 	 */
-	static void terminate();
+	static void terminate(int signal);
 
 protected:
+
+	/// Signal that stopped the main loop.
+	static volatile sig_atomic_t stopSignal;
 
 	/**
 	 * Attempts to load profiles from a list of names.

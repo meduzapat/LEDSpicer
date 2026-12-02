@@ -65,8 +65,8 @@ public:
 
 protected:
 
-	/// Flag for the main loop.
-	static bool running;
+	/// Flag for the main loop, cleared from the signal handler.
+	static volatile sig_atomic_t running;
 
 	/// Keeps messages incoming.
 	Messages messages;

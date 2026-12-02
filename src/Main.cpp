@@ -22,48 +22,11 @@
 
 #include "Main.hpp"
 #include <fcntl.h>
-
-#ifdef DEVELOP
-#include <execinfo.h>
-#endif
+#include <filesystem>
 
 using namespace LEDSpicer;
 
-void signalHandler(int sig) {
-
-	switch (sig) {
-	case SIGTERM:
-	case SIGABRT:
-	case SIGQUIT:
-	case SIGINT:
-		LogNotice(PROJECT_NAME " terminated by signal " + to_string(sig));
-		Main::terminate();
-		return;
-	case SIGHUP:
-		LogNotice(PROJECT_NAME " received reload configuration signal " + to_string(sig));
-		// TODO: reload the profiles and restart everything?
-		return;
-	case SIGSEGV:
-	case SIGILL:
-	case SIGFPE:
-	case SIGBUS:
-		// Display back trace.
-		cerr << PROJECT_NAME " ended with signal " << sig << endl;
-#ifdef DEVELOP
-		{
-		void* array[10];
-		size_t size = backtrace(array, 10);
-		backtrace_symbols_fd(array, size, STDERR_FILENO);
-		}
-#endif
-		exit(EXIT_FAILURE);
-		break;
-	default:
-		// Log unexpected signals
-		LogWarning(PROJECT_NAME " received unexpected signal: " + std::to_string(sig));
-		break;
-	}
-}
+volatile sig_atomic_t Main::stopSignal = 0;
 
 void Main::run() {
 
@@ -258,12 +221,14 @@ void Main::run() {
 			changeProfile(newProfile, storeProfile);
 		}
 	}
+	LogNotice(PROJECT_NAME " terminated by signal " + to_string(stopSignal));
 	// Terminate execution with the ending transition.
 	changeProfile(nullptr, false);
 }
 
-void Main::terminate() {
-	running = false;
+void Main::terminate(int signal) {
+	stopSignal = signal;
+	running    = false;
 }
 
 int main(int argc, char **argv) {
@@ -311,9 +276,9 @@ int main(int argc, char **argv) {
 			return EXIT_SUCCESS;
 		}
 
-		// Alternative configuration.
+		// Alternative configuration, absolute because daemon() and the privilege drop change to /.
 		if (commandline == "-c" or commandline == "--config") {
-			configFile = argv[++i];
+			configFile = std::filesystem::absolute(argv[++i]);
 			continue;
 		}
 
@@ -323,9 +288,9 @@ int main(int argc, char **argv) {
 			continue;
 		}
 
-		// Override projects base directory.
+		// Override projects base directory, absolute for the same reason.
 		if (commandline == "-J" or commandline == "--projects-dir") {
-			projectDir = argv[++i];
+			projectDir = std::filesystem::absolute(argv[++i]);
 			continue;
 		}
 
@@ -377,18 +342,23 @@ int main(int argc, char **argv) {
 
 	try {
 
-		signal(SIGSEGV, signalHandler);
-		signal(SIGILL,  signalHandler);
-		signal(SIGFPE,  signalHandler);
-		signal(SIGBUS,  signalHandler);
-		signal(SIGTERM, signalHandler);
-		signal(SIGQUIT, signalHandler);
-		signal(SIGABRT, signalHandler);
-		signal(SIGINT,  signalHandler);
-		signal(SIGHUP,  signalHandler);
+#ifndef DRY_RUN
+		// Fork before anything starts a thread (libusb, PulseAudio), threads do not survive it.
+		if (DataLoader::getMode() == DataLoader::Modes::Normal) {
+			LogDebug("Daemonizing");
+			if (daemon(0, 0) == -1)
+				throw Error("Unable to daemonize");
+			LogDebug("Daemonized");
+		}
+#endif
 
-		// Ignored signals
-		signal(SIGPIPE, reinterpret_cast<__sighandler_t>(1));
+		signal(SIGTERM, Main::terminate);
+		signal(SIGQUIT, Main::terminate);
+		signal(SIGINT,  Main::terminate);
+
+		// Ignored signals, a restart reloads the configuration.
+		signal(SIGHUP,  SIG_IGN);
+		signal(SIGPIPE, SIG_IGN);
 
 		// Read Configuration.
 		DataLoader config(configFile, "Configuration");

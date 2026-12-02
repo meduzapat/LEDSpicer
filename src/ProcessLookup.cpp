@@ -21,6 +21,7 @@
  */
 
 #include "ProcessLookup.hpp"
+#include <filesystem>
 
 using namespace LEDSpicer;
 
@@ -217,48 +218,20 @@ void findRunningProcess() {
 	closedir(dir);
 }
 
-void signalHandler(int sig) {
-
-	switch (sig) {
-	case SIGTERM:
-	case SIGABRT:
-	case SIGQUIT:
-	case SIGINT:
-		LogNotice("processLookup terminated by signal");
-		running = false;
-		return;
-	case SIGHUP:
-		LogNotice("processLookup received reload configuration signal");
-		// TODO: reload the profiles and restart everything?
-		return;
-	case SIGSEGV:
-	case SIGILL:
-	case SIGFPE:
-	case SIGBUS:
-		// Display back trace.
-		exit(EXIT_FAILURE);
-		break;
-	default:
-		// Log unexpected signals
-		LogWarning(PROJECT_NAME " received unexpected signal: " + std::to_string(sig));
-		break;
-	}
+void signalHandler(int) {
+	// Async-signal-safe: only clears the flag, the stop is logged after the loop.
+	running = false;
 }
 
 int main(int argc, char **argv) {
 
-	signal(SIGSEGV, signalHandler);
-	signal(SIGILL,  signalHandler);
-	signal(SIGFPE,  signalHandler);
-	signal(SIGBUS,  signalHandler);
 	signal(SIGTERM, signalHandler);
 	signal(SIGQUIT, signalHandler);
-	signal(SIGABRT, signalHandler);
 	signal(SIGINT,  signalHandler);
-	signal(SIGHUP,  signalHandler);
 
-	// Ignored signals
-	signal(SIGPIPE, reinterpret_cast<__sighandler_t>(1));
+	// Ignored signals, a restart reloads the configuration.
+	signal(SIGHUP,  SIG_IGN);
+	signal(SIGPIPE, SIG_IGN);
 
 	string
 		commandline,
@@ -298,9 +271,9 @@ int main(int argc, char **argv) {
 			return EXIT_SUCCESS;
 		}
 
-		// Alternative configuration.
+		// Alternative configuration, absolute because daemon() changes to /.
 		if (commandline == "-c" or commandline == "--config") {
-			configFile = argv[++i];
+			configFile = std::filesystem::absolute(argv[++i]);
 			continue;
 		}
 
@@ -394,5 +367,6 @@ int main(int argc, char **argv) {
 #endif
 		sleep_for(waitTime);
 	}
+	LogNotice("processLookup terminated by signal");
 	return EXIT_SUCCESS;
 }
