@@ -24,7 +24,7 @@
 
 using namespace LEDSpicer;
 
-bool MainBase::running = false;
+volatile sig_atomic_t MainBase::running = false;
 
 MainBase::MainBase() :
 	messages(

@@ -43,7 +43,7 @@ using namespace LEDSpicer::Utilities;
 #define MISTER_BINARY "MiSTer"
 #endif
 
-bool running = true;
+volatile sig_atomic_t running = true;
 
 string currentConfigFile;
 

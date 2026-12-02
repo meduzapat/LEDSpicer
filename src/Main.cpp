@@ -24,47 +24,9 @@
 #include <fcntl.h>
 #include <filesystem>
 
-#ifdef DEVELOP
-#include <execinfo.h>
-#endif
-
 using namespace LEDSpicer;
 
-void signalHandler(int sig) {
-
-	switch (sig) {
-	case SIGTERM:
-	case SIGABRT:
-	case SIGQUIT:
-	case SIGINT:
-		LogNotice(PROJECT_NAME " terminated by signal " + to_string(sig));
-		Main::terminate();
-		return;
-	case SIGHUP:
-		LogNotice(PROJECT_NAME " received reload configuration signal " + to_string(sig));
-		// TODO: reload the profiles and restart everything?
-		return;
-	case SIGSEGV:
-	case SIGILL:
-	case SIGFPE:
-	case SIGBUS:
-		// Display back trace.
-		cerr << PROJECT_NAME " ended with signal " << sig << endl;
-#ifdef DEVELOP
-		{
-		void* array[10];
-		size_t size = backtrace(array, 10);
-		backtrace_symbols_fd(array, size, STDERR_FILENO);
-		}
-#endif
-		exit(EXIT_FAILURE);
-		break;
-	default:
-		// Log unexpected signals
-		LogWarning(PROJECT_NAME " received unexpected signal: " + std::to_string(sig));
-		break;
-	}
-}
+volatile sig_atomic_t Main::stopSignal = 0;
 
 void Main::run() {
 
@@ -259,12 +221,14 @@ void Main::run() {
 			changeProfile(newProfile, storeProfile);
 		}
 	}
+	LogNotice(PROJECT_NAME " terminated by signal " + to_string(stopSignal));
 	// Terminate execution with the ending transition.
 	changeProfile(nullptr, false);
 }
 
-void Main::terminate() {
-	running = false;
+void Main::terminate(int signal) {
+	stopSignal = signal;
+	running    = false;
 }
 
 int main(int argc, char **argv) {
@@ -388,18 +352,14 @@ int main(int argc, char **argv) {
 		}
 #endif
 
-		signal(SIGSEGV, signalHandler);
-		signal(SIGILL,  signalHandler);
-		signal(SIGFPE,  signalHandler);
-		signal(SIGBUS,  signalHandler);
-		signal(SIGTERM, signalHandler);
-		signal(SIGQUIT, signalHandler);
-		signal(SIGABRT, signalHandler);
-		signal(SIGINT,  signalHandler);
-		signal(SIGHUP,  signalHandler);
+		signal(SIGTERM, Main::terminate);
+		signal(SIGQUIT, Main::terminate);
+		signal(SIGINT,  Main::terminate);
 
-		// Ignored signals
-		signal(SIGPIPE, reinterpret_cast<__sighandler_t>(1));
+		// Ignored signals.
+		// TODO: reload the configuration on SIGHUP.
+		signal(SIGHUP,  SIG_IGN);
+		signal(SIGPIPE, SIG_IGN);
 
 		// Read Configuration.
 		DataLoader config(configFile, "Configuration");
