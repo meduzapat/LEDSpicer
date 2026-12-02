@@ -40,15 +40,6 @@ MainBase::MainBase() :
 	default: break;
 	}
 
-#ifndef DRY_RUN
-	if (DataLoader::getMode() == DataLoader::Modes::Normal) {
-		LogDebug("Daemonizing");
-		if (daemon(0, 0) == -1)
-			throw Error("Unable to daemonize");
-		LogDebug("Daemonized");
-	}
-#endif
-
 	running = true;
 }
 

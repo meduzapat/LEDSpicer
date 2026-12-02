@@ -22,6 +22,7 @@
 
 #include "Main.hpp"
 #include <fcntl.h>
+#include <filesystem>
 
 #ifdef DEVELOP
 #include <execinfo.h>
@@ -376,6 +377,19 @@ int main(int argc, char **argv) {
 	std::srand(time(nullptr));
 
 	try {
+
+#ifndef DRY_RUN
+		// Fork before anything starts a thread (libusb, PulseAudio), threads do not survive it.
+		if (DataLoader::getMode() == DataLoader::Modes::Normal) {
+			// daemon() changes to /, command line paths must be absolute by then.
+			configFile = std::filesystem::absolute(configFile);
+			if (not projectDir.empty()) projectDir = std::filesystem::absolute(projectDir);
+			LogDebug("Daemonizing");
+			if (daemon(0, 0) == -1)
+				throw Error("Unable to daemonize");
+			LogDebug("Daemonized");
+		}
+#endif
 
 		signal(SIGSEGV, signalHandler);
 		signal(SIGILL,  signalHandler);

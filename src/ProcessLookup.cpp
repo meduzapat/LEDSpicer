@@ -21,6 +21,7 @@
  */
 
 #include "ProcessLookup.hpp"
+#include <filesystem>
 
 using namespace LEDSpicer;
 
@@ -314,6 +315,8 @@ int main(int argc, char **argv) {
 	Log::initialize(true);
 
 	if (configFile.empty()) configFile = CONFIG_FILE;
+	// daemon() changes to /, the path must be absolute by then.
+	else if (demonize) configFile = std::filesystem::absolute(configFile);
 
 	currentConfigFile = configFile;
 
