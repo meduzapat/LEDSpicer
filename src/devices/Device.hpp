@@ -144,13 +144,6 @@ public:
 	Element* getElement(const string& name);
 
 	/**
-	 * Check if a LED (or connector) is valid.
-	 * @param led
-	 * @throw Error if not valid.
-	 */
-	void validateLed(uint16_t led) const;
-
-	/**
 	 * Returns the number of registered elements.
 	 * @return
 	 */
@@ -197,6 +190,13 @@ protected:
 
 	/// Maps elements by name.
 	ElementUMap elementsByName;
+
+	/**
+	 * Check if a LED (or connector) is valid.
+	 * @param led
+	 * @throw Error if not valid.
+	 */
+	void validateLed(uint16_t led) const;
 
 };
 

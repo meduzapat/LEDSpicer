@@ -43,10 +43,7 @@ void Device::terminate() {
 }
 
 Device* Device::setLed(uint16_t led, uint8_t intensity) {
-#ifdef DEBUG_DEVICES
-	validateLed(led);
-#endif
-	LEDs[led] = intensity;
+	LEDs.at(led) = intensity;
 	return this;
 }
 
@@ -56,9 +53,6 @@ Device* Device::setLeds(uint8_t intensity) {
 }
 
 uint8_t* Device::getLed(uint16_t ledPos) {
-#ifdef DEBUG_DEVICES
-	validateLed(ledPos);
-#endif
 	return &LEDs.at(ledPos);
 }
 

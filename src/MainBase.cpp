@@ -77,7 +77,6 @@ void MainBase::testLeds() {
 
 		try {
 			led = std::stoi(inp) - 1;
-			device->validateLed(led);
 			device->setLed(led, 255);
 		}
 		catch (Error& e) {
