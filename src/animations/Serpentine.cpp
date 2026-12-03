@@ -73,10 +73,13 @@ void Serpentine::calculateElements() {
 
 	if (not tailData.size()) {
 		// For very fast, a much simpler algorithm can be used.
-		if (speed == Speeds::VeryFast) // and not bounce
+		if (speed == Speeds::VeryFast) { // and not bounce
+			DebugActorsAppend("Frame " << std::setw(2) << stepping.frame + 1);
 			changeElementColor(stepping.frame, *this, filter);
-		else
+		}
+		else {
 			changeFrameElement(*this, true, direction);
+		}
 		return;
 	}
 
@@ -107,6 +110,7 @@ void Serpentine::calculateElements() {
 
 	// For very fast, a much simpler algorithm can be used.
 	if (speed == Speeds::VeryFast) {
+		DebugActorsAppend("Frame " << std::setw(2) << stepping.frame + 1);
 		changeElementColor(stepping.frame, *this, filter);
 	}
 	else {
