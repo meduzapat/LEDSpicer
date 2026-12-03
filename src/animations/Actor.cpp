@@ -54,9 +54,7 @@ Actor::Actor(
 			LogWarning("Repeat has no effect when endTime is not set");
 		}
 	}
-#ifdef DEVELOP
-	LogDebug("Actor " + std::to_string(actorNumber) + " Initiated");
-#endif
+	DebugActors("Actor " << actorNumber << " Initiated");
 }
 
 Actor::~Actor() {
@@ -83,6 +81,7 @@ void Actor::draw() {
 	// Reset Affected.
 	affectAllElements();
 	calculateElements();
+	DebugActorsFlush();
 	// After effects.
 	if (not affectedElements.empty() and filter == Color::Filters::Mask) {
 		// turn off any non affected element.
@@ -119,9 +118,7 @@ void Actor::drawConfig() const {
 }
 
 void Actor::restart() {
-#ifdef DEVELOP
-	LogDebug("Actor " + std::to_string(actorNumber) + " restarting");
-#endif
+	DebugActors("Actor " << actorNumber << " restarting");
 	if (endTime) {
 		delete endTime;
 		endTime = nullptr;
@@ -145,17 +142,15 @@ bool Actor::isRunning() {
 
 	// Note: Return false after restart, so startTime avoids artifacts.
 
-#ifdef DEVELOP
 	if (frame == 1)
-		cout
-			<< "Actor: " + to_string(actorNumber) << " "
-			<< "ST " << (secondsToStart   ? "+" : "-") << "/" << (startTime   ? "+" : "-") << "  "
-			<< "ET " << (secondsToEnd     ? "+" : "-") << "/" << (endTime     ? "+" : "-") << "  "
-			<< "RT " << (secondsToRestart ? "+" : "-") << "/" << (restartTime ? "+" : "-") << "  "
-			<< "R "  << (repeat < 0 ? "-/∞" : repeat == 0 ? "-/-" : to_string(repeated) + "/" + to_string(repeat)) << "  "
-			<< (not startTime and not restartTime ? (not endTime and secondsToEnd ? "OFF" : "ON") : "OFF")
-			<< endl;
-#endif
+		DebugActors(
+			"Actor " << actorNumber << " "
+			"ST " << (secondsToStart   ? "+" : "-") << "/" << (startTime   ? "+" : "-") << "  "
+			"ET " << (secondsToEnd     ? "+" : "-") << "/" << (endTime     ? "+" : "-") << "  "
+			"RT " << (secondsToRestart ? "+" : "-") << "/" << (restartTime ? "+" : "-") << "  "
+			"R "  << (repeat < 0 ? "-/∞" : repeat == 0 ? "-/-" : to_string(repeated) + "/" + to_string(repeat)) << "  " <<
+			(not startTime and not restartTime ? (not endTime and secondsToEnd ? "OFF" : "ON") : "OFF")
+		);
 
 	const auto resetTimer = [](Time*& t) noexcept { delete t; t = nullptr; };
 
@@ -165,9 +160,7 @@ bool Actor::isRunning() {
 
 		// Start time is over (actor goes on)
 		resetTimer(startTime);
-#ifdef DEVELOP
-		LogDebug("Starting Actor " + std::to_string(actorNumber) + " by time after " + to_string(secondsToStart) + " seconds");
-#endif
+		DebugActors("Starting Actor " << actorNumber << " by time after " << secondsToStart << " seconds");
 		// Arm endTime.
 		if (secondsToEnd) endTime = new Time(secondsToEnd);
 		return false;
@@ -180,9 +173,7 @@ bool Actor::isRunning() {
 
 		// End time (actor goes off).
 		resetTimer(endTime);
-#ifdef DEVELOP
-		LogDebug("Ended Actor " + to_string(actorNumber) + " by time after " + to_string(secondsToEnd) + " seconds");
-#endif
+		DebugActors("Ended Actor " << actorNumber << " by time after " << secondsToEnd << " seconds");
 		// -1 repeat forever after end time.
 		if (repeat < 0) {
 			restart();
@@ -190,18 +181,14 @@ bool Actor::isRunning() {
 		}
 
 		if (repeat and repeated < repeat) {
-#ifdef DEVELOP
-			LogDebug("Repeat consumed for actor " + to_string(actorNumber));
-#endif
+			DebugActors("Repeat consumed for actor " << actorNumber);
 			restart();
 			++repeated;
 			return false;
 		}
 
 		if (secondsToRestart) {
-#ifdef DEVELOP
-			LogDebug("Restart timer set on actor " + to_string(actorNumber));
-#endif
+			DebugActors("Restart timer set on actor " << actorNumber);
 			restartTime = new Time(secondsToRestart);
 		}
 		return false;
@@ -214,9 +201,7 @@ bool Actor::isRunning() {
 
 		// reset repeat.
 		if (repeat > 0) repeated = 0;
-#ifdef DEVELOP
-		LogDebug("Restarting Actor " + std::to_string(actorNumber) + " after " + to_string(secondsToRestart) + " seconds");
-#endif
+		DebugActors("Restarting Actor " << actorNumber << " after " << secondsToRestart << " seconds");
 		restart();
 		return false;
 	}

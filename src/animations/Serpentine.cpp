@@ -69,34 +69,25 @@ Serpentine::Serpentine(StringUMap& parameters, Group* const group) :
 
 void Serpentine::calculateElements() {
 
-#ifdef DEVELOP
-	if (Log::isLogging(LOG_DEBUG)) {
-		cout << "Serpentine: " << DrawDirection(getDirection()) << " ";
-	}
-#endif
+	DebugActorsAppend("Serpentine: " << DrawDirection(getDirection()) << " ");
 
 	if (not tailData.size()) {
 		// For very fast, a much simpler algorithm can be used.
-		if (speed == Speeds::VeryFast) // and not bounce
+		if (speed == Speeds::VeryFast) { // and not bounce
+			DebugActorsAppend("Frame " << std::setw(2) << stepping.frame + 1);
 			changeElementColor(stepping.frame, *this, filter);
-		else
+		}
+		else {
 			changeFrameElement(*this, true, direction);
+		}
 		return;
 	}
 
 	calculateTailPosition();
-#ifdef DEVELOP
-	if (Log::isLogging(LOG_DEBUG)) {
-		cout << "Tail: ";
-	}
-#endif
+	DebugActorsAppend("Tail: ");
 	for (size_t i = 1; i < tailData.size(); ++i) {
 		if (tailData[i].position == stepping.frame) {
-#ifdef DEVELOP
-			if (Log::isLogging(LOG_DEBUG)) {
-				cout << std::setw(2) << static_cast<uint16_t>(tailData[i].position + 1) << "=--% ";
-			}
-#endif
+			DebugActorsAppend(std::setw(2) << static_cast<uint16_t>(tailData[i].position + 1) << "=--% ");
 			continue;
 		}
 		switch (filter) {
@@ -111,22 +102,15 @@ void Serpentine::calculateElements() {
 				tailData[i].percent
 			);
 		}
-#ifdef DEVELOP
-	if (Log::isLogging(LOG_DEBUG)) {
-		cout <<
+		DebugActorsAppend(
 			std::setw(2) << static_cast<uint16_t>(tailData[i].position + 1) << "=" <<
-			std::setw(2) << static_cast<uint16_t>(tailData[i].percent)      << "% ";
-	}
-#endif
+			std::setw(2) << static_cast<uint16_t>(tailData[i].percent)      << "% "
+		);
 	}
 
 	// For very fast, a much simpler algorithm can be used.
 	if (speed == Speeds::VeryFast) {
-#ifdef DEVELOP
-	if (Log::isLogging(LOG_DEBUG)) {
-		cout << endl;
-	}
-#endif
+		DebugActorsAppend("Frame " << std::setw(2) << stepping.frame + 1);
 		changeElementColor(stepping.frame, *this, filter);
 	}
 	else {

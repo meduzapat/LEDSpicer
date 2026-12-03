@@ -39,15 +39,12 @@ void Pulse::calculateElements() {
 		c = stepping.frame;
 	else
 		c = static_cast<float>(stepping.frame * stepping.frame) / stepping.frames;
-#ifdef DEVELOP
-	if (Log::isLogging(LOG_DEBUG)) {
-	cout <<
-		"Pulse: " << DrawDirection(getDirection())  <<
-		" Frame " << (stepping.frame + 1)                      <<
-		" = "     << PERCENT(c, stepping.frames)               <<
-		"% "      << color->getName()                          << endl;
-	}
-#endif
+	DebugActorsAppend(
+		"Pulse: " << DrawDirection(getDirection()) <<
+		" Frame " << (stepping.frame + 1) <<
+		" = "     << PERCENT(c, stepping.frames) <<
+		"% "      << color->getName() << " "
+	);
 	changeElementsColor(color->fade(PERCENT(c, stepping.frames)), filter);
 	if (isEndOfCycle()) advanceColor();
 }

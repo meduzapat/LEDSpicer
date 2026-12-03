@@ -774,17 +774,13 @@ void DataLoader::destroyCache() {
 	// Remove profile's transitions.
 	for (const auto& t : transitions) delete t.second;
 	transitions.clear();
+	DebugCore("Transitions deleted");
 
 	for (auto p : profilesCache) {
-#ifdef DEVELOP
-		LogDebug("Profile " + p.first + " instance deleted");
-#endif
+		DebugCore("Profile " << p.first << " instance deleted");
 		delete p.second;
 	}
 	profilesCache.clear();
-#ifdef DEVELOP
-		LogDebug("Transitions deleted");
-#endif
 }
 
 string DataLoader::getProjectDir() {

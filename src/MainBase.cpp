@@ -47,9 +47,7 @@ MainBase::~MainBase() {
 
 	for (auto& dh : DeviceHandler::deviceHandlers) {
 		delete dh.second;
-#ifdef DEVELOP
-		LogDebug("Device Handler of type " + dh.first + " instance deleted");
-#endif
+		DebugCore("Device Handler of type " << dh.first << " instance deleted");
 	}
 
 	DataLoader::destroyCache();
@@ -79,9 +77,6 @@ void MainBase::testLeds() {
 
 		try {
 			led = std::stoi(inp) - 1;
-#ifndef DEVELOP
-			device->validateLed(led);
-#endif
 			device->setLed(led, 255);
 		}
 		catch (Error& e) {
@@ -199,32 +194,27 @@ Device* MainBase::selectDevice() {
 }
 
 void MainBase::wait(milliseconds wasted) {
-	if (wasted <= DataLoader::waitTime) {
-		start = high_resolution_clock::now();
+	if (wasted <= DataLoader::waitTime)
 		sleep_for(DataLoader::waitTime - wasted);
-#ifdef BENCHMARK
-		LogDebug("Waited time: " + to_string(duration_cast<milliseconds>(high_resolution_clock::now() - start).count()) + "ms");
-#endif
-	}
-	else {
-		LogInfo("The frame took " + to_string(wasted.count()) + "ms to render, that is longer than the minimal wait time of " + to_string(DataLoader::waitTime.count()) + "ms.");
-	}
-#ifdef BENCHMARK
-	LogDebug("Message time: " + to_string(timeMessage.count()) + "ms, Animation Time: " + to_string(timeAnimation.count()) + "ms, Transmission time: " + to_string(timeTransfer.count()) + "ms.");
-#endif
+	else
+		++lateFrames;
+
+	if (not lateFrames or steady_clock::now() - lastLateReport < std::chrono::seconds(LATE_FRAMES_REPORT)) return;
+	LogWarning(
+		to_string(lateFrames) + " frames took longer than " + to_string(DataLoader::waitTime.count()) +
+		"ms in the last " + to_string(LATE_FRAMES_REPORT) + "s"
+	);
+	lateFrames     = 0;
+	lastLateReport = steady_clock::now();
 }
 
 void MainBase::sendData() {
 	// Send data.
 	// TODO: need to test speed: single thread or running one thread per device.
-#ifdef BENCHMARK
-	startTransfer = high_resolution_clock::now();
-#endif
+	BenchmarkStart(transfer);
 	for (auto device : Device::devices)
 		device->packData();
-#ifdef BENCHMARK
-	timeTransfer = duration_cast<milliseconds>(high_resolution_clock::now() - startTransfer);
-#endif
+	BenchmarkEnd(transfer, "Transfer");
 	// Wait...
-	wait(duration_cast<milliseconds>(high_resolution_clock::now() - start));
+	wait(duration_cast<milliseconds>(steady_clock::now() - start));
 }

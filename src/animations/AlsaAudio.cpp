@@ -115,9 +115,7 @@ void AlsaAudio::calcPeak() {
 
 	// Handle underruns quickly and silently (common in audio apps)
 	if (frames == -EPIPE) {
-#ifdef DEVELOP
-		LogDebug("ALSA underrun, recovering");
-#endif
+		DebugActors("ALSA underrun, recovering");
 		// Silent recovery
 		snd_pcm_recover(pcm, frames, 1);
 		return;

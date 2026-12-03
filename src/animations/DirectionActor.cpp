@@ -113,10 +113,8 @@ void DirectionActor::advanceFrame() {
 		stepping.frame = calculateNextOf(*this, stepping.frame, initDir, stepping.frames - 1);
 	if (cycles and isEndOfCycle()) {
 		++cycle;
-#ifdef DEVELOP
 		if (cycle == cycles)
-			LogDebug("Actor " + std::to_string(actorNumber) + " completed after " + to_string(cycles) + " cycles");
-#endif
+			DebugActors("Actor " << actorNumber << " completed after " << cycles << " cycles");
 	}
 }
 

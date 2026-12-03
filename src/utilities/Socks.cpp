@@ -102,9 +102,7 @@ bool Socks::send(const string& message) noexcept {
 		if (sent <= 0) return false;
 		totalSent += sent;
 	}
-#ifdef DEVELOP
-	LogDebug("Message sent: [" + message + "]");
-#endif
+	DebugCore("Message sent: [" << message << "]");
 	return true;
 }
 
@@ -137,9 +135,7 @@ bool Socks::receive(string& buffer) noexcept {
 	temp.resize(n);
 	buffer = std::move(temp);
 
-#ifdef DEVELOP
-	LogDebug("Message received: [" + buffer + "]");
-#endif
+	DebugCore("Message received: [" << buffer << "]");
 
 	return true;
 }

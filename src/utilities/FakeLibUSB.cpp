@@ -73,7 +73,6 @@ void libusb_free_config_descriptor(libusb_config_descriptor*) {
 }
 
 libusb_device *libusb_get_device(libusb_device_handle *dev_handle) {
-	LogDebug("Fake libusb_get_device called");
 	if (not dev_handle) return nullptr;
 	return dev_handle->associated_dev;
 }
@@ -104,39 +103,36 @@ void libusb_close(libusb_device_handle* handle) {
 int libusb_control_transfer(
 	libusb_device_handle* handle,
 	uint8_t request_type,
-	uint8_t b_request,
+	uint8_t,
 	uint16_t w_value,
 	uint16_t w_index,
 	unsigned char* data,
 	uint16_t w_length,
-	unsigned int timeout
+	unsigned int
 ) {
 	// Reads are served from the report descriptor the test gave the device.
 	if (request_type & LIBUSB_ENDPOINT_IN) {
 		const std::vector<uint8_t>& report = handle->associated_dev->reportDescriptor;
 		const uint16_t size = w_length < report.size() ? w_length : report.size();
 		std::copy(report.begin(), report.begin() + size, data);
-		LogDebug("Fake Read: wValue: " + Utility::hex2str(w_value) +
-			" wIndex: " + Utility::hex2str(w_index) + " wLength: " + std::to_string(size));
+		DebugDevices("Fake Read: wValue: " << Utility::hex2str(w_value) << " wIndex: " << Utility::hex2str(w_index) << " wLength: " << size);
 		return size;
 	}
-	LogDebug("Fake Transfer: wValue: " + Utility::hex2str(w_value) +
-		" wIndex: " + Utility::hex2str(w_index) + " wLength: " + std::to_string(w_length));
+	DebugDevices("Fake Transfer: wValue: " << Utility::hex2str(w_value) << " wIndex: " << Utility::hex2str(w_index) << " wLength: " << w_length);
 	fakeTransfers.push_back({w_value, w_index, std::vector<uint8_t>(data, data + w_length)});
 	// Fake success: "transferred" all bytes.
 	return w_length;
 }
 
 int libusb_interrupt_transfer(
-	libusb_device_handle* dev_handle,
-	unsigned char endpoint,
-	unsigned char* data,
+	libusb_device_handle*,
+	[[maybe_unused]] unsigned char endpoint,
+	unsigned char*,
 	int length,
 	int* actual_length,
-	unsigned int timeout
+	[[maybe_unused]] unsigned int timeout
 ) {
-	LogDebug("Fake Interrupt Transfer: endpoint: " + Utility::hex2str(endpoint) +
-		" length: " + std::to_string(length) + " timeout: " + std::to_string(timeout));
+	DebugDevices("Fake Interrupt Transfer: endpoint: " << Utility::hex2str(endpoint) << " length: " << length << " timeout: " << timeout);
 	if (actual_length)
 		*actual_length = length;
 	return LIBUSB_SUCCESS;

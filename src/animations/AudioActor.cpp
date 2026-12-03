@@ -65,14 +65,7 @@ AudioActor::AudioActor(StringUMap& parameters, Group* const group) :
 
 	// No bouncing here.
 	bounce = false;
-#ifdef DEVELOP
-	if (Log::isLogging(LOG_DEBUG)) {
-		cout <<
-			"Total Elements:"  << group->size() <<
-			"Total Left:"  << totalElements.l <<
-			"Total Right:" << totalElements.r << endl;
-	}
-#endif
+	DebugActors("Total Elements: " << group->size() << " Total Left: " << totalElements.l << " Total Right: " << totalElements.r);
 }
 
 void AudioActor::calculateElements() {
@@ -93,22 +86,10 @@ void AudioActor::calculateElements() {
 }
 
 void AudioActor::refreshPeak() {
-#ifdef DEVELOP
-	displayPeak();
-#endif
+	DebugActorsAppend("L:" << std::left << std::setw(5) << value.l << " R:" << std::setw(5) << value.r << " ");
 	value.l = value.r = 0;
 	calcPeak();
 }
-
-#ifdef DEVELOP
-void AudioActor::displayPeak() {
-	if (Log::isLogging(LOG_DEBUG)) {
-		cout <<
-			"L:"  << std::left    << std::setfill(' ')  << std::setw(5) << to_string(value.l) <<
-			" R:" << std::setw(5) << to_string(value.r) << endl;
-	}
-}
-#endif
 
 void AudioActor::single() {
 
@@ -322,15 +303,7 @@ void AudioActor::disco() {
 			break;
 		}
 
-#ifdef DEVELOP
-		if (Log::isLogging(LOG_DEBUG)) {
-			cout <<
-				(isLeft ? "L" : "R")    <<
-				" Val:" << std::setw(3) << val <<
-				" Idx:" << std::setw(3) << idx <<
-				"/"     << totalSize    << endl;
-		}
-#endif
+		DebugActorsAppend((isLeft ? "L" : "R") << " Val:" << std::setw(3) << val << " Idx:" << std::setw(3) << idx << "/" << totalSize << " ");
 
 		// Detect main color based on value (using gradient for smoothness).
 		Color mainColor = detectColor(val);

@@ -201,7 +201,7 @@ int USB::send(vector<uint8_t>& data) const {
 }
 
 void USB::transferToConnection(vector<uint8_t>& data) const {
-	Connection::transferToConnection(data);
+	DebugDevices("Data to be sent:\n" << dumpData(data));
 	int responseCode;
 	if ((responseCode = send(data)) >= 0) return;
 

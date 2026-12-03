@@ -198,16 +198,32 @@ protected:
 virtual void transfer() const = 0;
 ```
 
-Development
+## Debug output
 
-For development purposes, you may include conditional compilation directives within the header comments. This is useful for including code that should only be compiled during development or debugging phases.
+Developer debug output is compiled only when its section is enabled, and is printed to the terminal only (run with `-f`). Without the option, no debug code is compiled.
+
+| | `LogX` | `DebugX` |
+|---|---|---|
+| audience | users | developers |
+| enabled by | `logLevel` in the configuration, at runtime | CMake option, at compile time |
+| destination | syslog, or terminal with `-f` | terminal only |
+
+| CMake option | macro | covers |
+|---|---|---|
+| `ENABLE_DEBUG_ACTORS` | `DebugActors`, `DebugActorsAppend` | animations |
+| `ENABLE_DEBUG_INPUTS` | `DebugInputs` | inputs |
+| `ENABLE_DEBUG_DEVICES` | `DebugDevices` | data sent to the hardware, fake USB transfers |
+| `ENABLE_DEBUG_CORE` | `DebugCore` | sockets, profile and device lifecycle |
+| `ENABLE_BENCHMARK` | `BenchmarkStart`, `BenchmarkEnd` | frame timing, in microseconds |
+
+- The macros take a stream expression, and each call prints one complete line.
+- Per-frame actor trace is appended with `DebugActorsAppend`; `Actor::draw()` prints it as one line per actor and frame. Never end a line from an actor.
+- Never wrap a debug call in `#ifdef`. Only a debug-only helper or member is wrapped, in its section's constant.
 
 ```cpp
-#ifdef DEVELOP
-    somethingForDebug();
-#endif
+DebugCore("Profile " << name << " instance deleted");
+DebugActorsAppend("Frame " << stepping.frame + 1 << " ");
 ```
-These directives allow for selectively including or excluding certain sections of code based on compile-time conditions, facilitating easier debugging and testing.
 
 ## Conclusion
 
@@ -316,9 +332,8 @@ LogError("Some bad errir");
 
 - Use conditional compilation directives sparingly and only when necessary to avoid making the code harder to understand.
 - There are several CONSTANTS created by CMake while configuring, every one of them has a matching option in CMakeLists.txt.
-	- DEVELOP to be used for development only code, from -DENABLE_DEVELOP=ON.
-	- BENCHMARK times every stage of the frame, from -DENABLE_BENCHMARK=ON. The timings are logged at Debug level, so the configuration needs logLevel="Debug" to display them.
-	- SHOW_OUTPUT used by hardware to display the data sent to their controllers, from -DENABLE_SHOW_OUTPUT=ON.
+	- DEBUG_ACTORS, DEBUG_INPUTS, DEBUG_DEVICES and DEBUG_CORE enable the debug output sections, from -DENABLE_DEBUG_ACTORS=ON etc. See Debug output.
+	- BENCHMARK prints the time of every stage of the frame to the terminal, from -DENABLE_BENCHMARK=ON.
 	- DRY_RUN replaces libusb with FakeLibUSB and fakes the serial ports, from -DENABLE_DRY_RUN=ON.
 	- MiSTer to be used for MiSTer only code, from -DENABLE_MISTER=ON.
 	- PULSEAUDIO and ALSAAUDIO enable their audio actors, from -DENABLE_PULSEAUDIO=ON and -DENABLE_ALSAAUDIO=ON.
@@ -328,8 +343,8 @@ LogError("Some bad errir");
 ### Example
 
 ```cpp
-#ifdef DEVELOP
-// Debug-specific code
+#ifdef DRY_RUN
+// Mock hardware code
 #endif
 ```
 

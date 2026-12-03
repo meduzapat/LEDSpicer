@@ -23,6 +23,9 @@
 #include "DataLoader.hpp"
 #include "utilities/USB.hpp"
 
+/// Seconds between late frame reports.
+#define LATE_FRAMES_REPORT 10
+
 namespace LEDSpicer {
 
 /**
@@ -81,19 +84,14 @@ protected:
 	 */
 	vector<Profile*> profiles;
 
-	/// Starting point for the frame.
-	high_resolution_clock::time_point
-#ifdef BENCHMARK
+	steady_clock::time_point
+		/// Starting point for the frame.
 		start,
-		startTransfer;
+		/// Last time late frames were reported.
+		lastLateReport {steady_clock::now()};
 
-	milliseconds
-		timeAnimation,
-		timeMessage,
-		timeTransfer;
-#else
-		start;
-#endif
+	/// Frames that took longer than the frame time since the last report.
+	uint16_t lateFrames {0};
 
 	/**
 	 * Functionality for test programs.

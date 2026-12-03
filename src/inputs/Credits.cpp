@@ -106,12 +106,12 @@ void Credits::process() {
 
 		// Coin inserted
 		if (isCoin) {
-			LogDebug("Coin inserted by " + groupMap.item->getName());
+			DebugInputs("Coin inserted by " << groupMap.item->getName());
 			++coinCount[lookupMap.groupIdx];
 			// Check number of coins.
 			if (coinCount[lookupMap.groupIdx] < coinsPerCredit) continue;
 			// Credit issued, reset coin count.
-			LogDebug("Credit issued by " + groupMap.item->getName());
+			DebugInputs("Credit issued by " << groupMap.item->getName());
 			coinCount[lookupMap.groupIdx] = 0;
 			// Find next Start.
 			Record* record = nullptr;
@@ -122,7 +122,7 @@ void Credits::process() {
 				if (not groupsMaps[lookupMap.groupIdx][c].active) {
 					if (not record) {
 						record = &groupsMaps[lookupMap.groupIdx][c];
-						LogDebug("Start OFF detected " + record->item->getName());
+						DebugInputs("Start OFF detected " << record->item->getName());
 						++active;
 					}
 				}
@@ -135,7 +135,7 @@ void Credits::process() {
 
 			if (groupMap.active and not alwaysOn and ((allOn and mode == Modes::Multi) or mode == Modes::Single)) {
 				// Stop Coin Blinking.
-				LogDebug("Stop Coin for " + groupMap.item->getName());
+				DebugInputs("Stop Coin for " << groupMap.item->getName());
 				removeControlledItemByTrigger(event.trigger);
 				blinkingItems.erase(event.trigger);
 				if (mode == Modes::Multi or allOn)
@@ -147,7 +147,7 @@ void Credits::process() {
 			// Set next Start on
 			record->active = true;
 			blinkingItems.emplace(record->map, record->item);
-			LogDebug("Start: " + record->item->getName() + " Active");
+			DebugInputs("Start: " << record->item->getName() << " Active");
 		}
 		else {
 			removeControlledItemByTrigger(event.trigger);
@@ -160,7 +160,7 @@ void Credits::process() {
 				coin.active = true;
 				if (not blinkingItems.exists(coin.map)) {
 					blinkingItems.emplace(coin.map, coin.item);
-					LogDebug("Credit: " + coin.item->getName() + " Active");
+					DebugInputs("Credit: " << coin.item->getName() << " Active");
 				}
 			}
 		}

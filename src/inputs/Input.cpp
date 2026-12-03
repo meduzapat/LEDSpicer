@@ -27,7 +27,7 @@ using namespace LEDSpicer::Inputs;
 ItemPtrUMap Input::controlledItems;
 
 Input::~Input() {
-	LogDebug("Releasing input maps...");
+	DebugInputs("Releasing input maps...");
 	for (auto& p : itemsUMap)
 		delete p.second;
 }

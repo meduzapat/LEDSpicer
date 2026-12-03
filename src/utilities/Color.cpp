@@ -262,8 +262,7 @@ void Color::loadColors(const StringUMap& colorsData, const string& format) {
 void Color::drawColors() {
 	int count = 0;
 	for (auto& c : colors) {
-		cout << std::left << std::setw(15) << std::setfill(' ') << c.first << " = ";
-		c.second.drawHex();
+		cout << std::left << std::setw(15) << std::setfill(' ') << c.first << " = " << c.second.getHex();
 		if (++count % 4 == 0)
 			cout << endl;
 		else
@@ -282,12 +281,13 @@ void Color::drawColors(const vector<const Color*>& colors) {
 	}
 }
 
-void Color::drawHex() const {
-	cout << "#" << std::hex << std::uppercase << std::setfill('0')
-		 << std::setw(2) << static_cast<int>(r)
-		 << std::setw(2) << static_cast<int>(g)
-		 << std::setw(2) << static_cast<int>(b)
-		 << std::dec;
+string Color::getHex() const {
+	std::ostringstream ss;
+	ss << "#" << std::hex << std::uppercase << std::setfill('0')
+	   << std::setw(2) << static_cast<int>(r)
+	   << std::setw(2) << static_cast<int>(g)
+	   << std::setw(2) << static_cast<int>(b);
+	return ss.str();
 }
 
 void Color::drawColor() const {

@@ -40,9 +40,7 @@ DeviceHandler::~DeviceHandler() {
 	// Destroy Devices.
 	for (Device* device : devices) {
 		device->terminate();
-#ifdef DEVELOP
-		LogDebug(device->getFullName() + " instance deleted");
-#endif
+		DebugCore(device->getFullName() << " instance deleted");
 		destroyFunction(device);
 	}
 }

@@ -83,16 +83,15 @@ Repeat for each task or fix before a release.
    ```
    Your IDE can do the same once configured with `-DENABLE_TESTS=ON`.
 4. To measure where a frame spends its time, build with `-DENABLE_BENCHMARK=ON`.
-   The daemon then logs the message, animation and transmission time of every
-   rendered frame. The timings go
-   through the debug log, so the configuration file needs `logLevel="Debug"` for
-   them to appear; there is no command line switch for the log level (`-l` is the
-   LED test). Running detached sends them to syslog, so use `-f` to read them on
-   the terminal:
+   The daemon then prints the animation, transfer, message and transition times,
+   in microseconds, to the terminal, so run it with `-f`:
    ```bash
    cmake -S . -B "${BUILD_DIR}" -DENABLE_BENCHMARK=ON
    "${BUILD_DIR}/ledspicerd" -f -c /etc/ledspicer.conf
    ```
+   Developer debug output works the same way, per section:
+   `-DENABLE_DEBUG_ACTORS=ON`, `-DENABLE_DEBUG_INPUTS=ON`,
+   `-DENABLE_DEBUG_DEVICES=ON` and `-DENABLE_DEBUG_CORE=ON`.
 5. Commit and push:
    ```bash
    git add -A

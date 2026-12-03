@@ -23,7 +23,7 @@
 
 #include <syslog.h>
 
-#include "Defaults.hpp"
+#include "Debug.hpp"
 
 #pragma once
 

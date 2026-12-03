@@ -155,7 +155,7 @@ void Serial::disconnect() {
 }
 
 void Serial::transferToConnection(vector<uint8_t>& data) const {
-	Connection::transferToConnection(data);
+	DebugDevices("Data to be sent:\n" << dumpData(data));
 	size_t totalWritten = 0;
 	while (totalWritten < data.size()) {
 		ssize_t written = write(fd, data.data() + totalWritten, data.size() - totalWritten);

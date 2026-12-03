@@ -157,12 +157,12 @@ TEST_F(USBTest, TransferToConnection) {
 	usb.claimInterface();
 
 	vector<uint8_t> data = {0x01, 0x02, 0x03};
-	Log::setLogLevel(LOG_DEBUG);
-	testing::internal::CaptureStdout();
+	fakeTransfers.clear();
 	usb.transferToConnection(data);
-	string output = testing::internal::GetCapturedStdout();
-	EXPECT_TRUE(output.find("Fake Transfer: wValue: 0x200 wIndex: 0x0 wLength: 3") != string::npos);
-	Log::setLogLevel(LOG_NOTICE);
+	ASSERT_EQ(fakeTransfers.size(), 1);
+	EXPECT_EQ(fakeTransfers[0].wValue, 0x200);
+	EXPECT_EQ(fakeTransfers[0].wIndex, 0);
+	EXPECT_EQ(fakeTransfers[0].data, data);
 	usb.disconnect();
 }
 
