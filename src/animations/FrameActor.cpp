@@ -72,9 +72,7 @@ void FrameActor::restart() {
 	Actor::restart();
 	if (startAt) {
 		stepping.frame = calculateStartFrame();
-#ifdef DEVELOP
-		LogDebug("Starting Actor" + std::to_string(actorNumber) + " from frame " + to_string(stepping.frame));
-#endif
+		DebugActors("Starting Actor " << actorNumber << " from frame " << stepping.frame);
 	}
 	else {
 		stepping.frame = 0;
@@ -128,10 +126,8 @@ void FrameActor::advanceFrame() {
 	stepping.advanceStep();
 	if (cycles and isEndOfCycle()) {
 		++cycle;
-#ifdef DEVELOP
 		if (cycle == cycles)
-			LogDebug("Actor " + std::to_string(actorNumber) + " completed after " + to_string(cycles) + " cycles");
-#endif
+			DebugActors("Actor " << actorNumber << " completed after " << cycles << " cycles");
 	}
 }
 

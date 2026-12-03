@@ -68,23 +68,13 @@ void Filler::generateNextRandom() {
 }
 
 void Filler::calculateElements() {
-#ifdef DEVELOP
-	if (Log::isLogging(LOG_DEBUG)) {
-		cout <<
-			"Filler: " << DrawDirection(getDirection());
-			if (mode == Modes::Wave) {
-				if (isBouncing())
-					cout << (stepping.frame >= stepping.frames / 2 ? " Filling" : " Emptying");
-				else
-					cout << (stepping.frame >= stepping.frames / 2 ? " Emptying" : " Filling");
-			}
-			else {
-				cout << (isBouncing() ? " Emptying" : " Filling");
-			}
-		cout <<
-			" "        << colors[currentColor]->getName()          << " ";
-	}
-#endif
+	DebugActorsAppend(
+		"Filler: " << DrawDirection(getDirection()) <<
+		(mode == Modes::Wave ?
+			(isBouncing() == (stepping.frame >= stepping.frames / 2) ? " Filling" : " Emptying") :
+			(isBouncing() ? " Emptying" : " Filling")) <<
+		" " << colors[currentColor]->getName() << " "
+	);
 
 	switch (mode) {
 	// Normal

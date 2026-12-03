@@ -36,11 +36,7 @@ Random::Random(StringUMap& parameters, Group* const group) :
 void Random::calculateElements() {
 
 	uint8_t percent = PERCENT(stepping.frame, stepping.frames);
-#ifdef DEVELOP
-	if (Log::isLogging(LOG_DEBUG)) {
-		cout << "Random: Frame: " << std::setw(3) << (stepping.frame + 1) << std::setw(4) << to_string(percent) << "%" << endl;
-	}
-#endif
+	DebugActorsAppend("Random: Frame: " << std::setw(3) << (stepping.frame + 1) << std::setw(4) << to_string(percent) << "% ");
 	for (uint16_t c = 0; c < getNumberOfElements(); ++c) {
 		changeElementColor(c, oldColors[c]->transition(*newColors[c], percent), filter);
 	}

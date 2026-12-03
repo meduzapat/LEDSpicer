@@ -127,12 +127,6 @@ protected:
 	 */
 	virtual void calcPeak() = 0;
 
-#ifdef DEVELOP
-	/**
-	 * for debug.
-	 */
-	void displayPeak();
-#endif
 
 	/**
 	 * Calculates a single VU for all.

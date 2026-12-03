@@ -148,6 +148,11 @@ protected:
 	/// Keep truck of actors
 	const uint32_t actorNumber;
 
+#ifdef DEBUG_ACTORS
+	/// Current frame debug line, printed by draw().
+	mutable std::ostringstream debugLine;
+#endif
+
 	/// Actor counter.
 	inline static uint32_t actorCount = 0;
 

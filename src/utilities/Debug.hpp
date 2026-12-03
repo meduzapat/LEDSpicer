@@ -33,33 +33,33 @@
 	#define DebugActorsAppend(...) {debugLine << __VA_ARGS__;}
 	#define DebugActorsFlush()     {DEBUG_PRINT("Actor " << actorNumber << ": " << debugLine.str()); debugLine = std::ostringstream();}
 #else
-	#define DebugActors(...)
-	#define DebugActorsAppend(...)
-	#define DebugActorsFlush()
+	#define DebugActors(...)       {}
+	#define DebugActorsAppend(...) {}
+	#define DebugActorsFlush()     {}
 #endif
 
 #ifdef DEBUG_INPUTS
 	#define DebugInputs(...) DEBUG_PRINT(__VA_ARGS__)
 #else
-	#define DebugInputs(...)
+	#define DebugInputs(...) {}
 #endif
 
 #ifdef DEBUG_DEVICES
 	#define DebugDevices(...) DEBUG_PRINT(__VA_ARGS__)
 #else
-	#define DebugDevices(...)
+	#define DebugDevices(...) {}
 #endif
 
 #ifdef DEBUG_CORE
 	#define DebugCore(...) DEBUG_PRINT(__VA_ARGS__)
 #else
-	#define DebugCore(...)
+	#define DebugCore(...) {}
 #endif
 
 #ifdef BENCHMARK
 	#define BenchmarkStart(timer)      const auto timer {std::chrono::steady_clock::now()}
 	#define BenchmarkEnd(timer, label) DEBUG_PRINT(label << ": " << std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - timer).count() << "us")
 #else
-	#define BenchmarkStart(timer)
-	#define BenchmarkEnd(timer, label)
+	#define BenchmarkStart(timer)      {}
+	#define BenchmarkEnd(timer, label) {}
 #endif

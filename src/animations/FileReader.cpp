@@ -80,13 +80,11 @@ void FileReader::processRGBA(const string& filename) {
 			continue;
 		}
 		else {
-			LogDebug("Extracting frame with " + to_string(colorData.size()) + " colors (" + to_string(ceil) + " elements" + (colorData.size() % 3 ? " needs " + to_string(ceil * 3) + " colors" : "") + ")");
+			DebugActors("Extracting frame with " << colorData.size() << " colors (" << ceil << " elements" << (colorData.size() % 3 ? " needs " + to_string(ceil * 3) + " colors" : "") << ")");
 		}
-#ifdef DEVELOP
 		if (ceil > getNumberOfElements()) {
 			LogWarning("More colors than element colors detected");
 		}
-#endif
 		vector<Color> frameTmp;
 		Color colorTmp;
 		for (uint16_t c = 0; c < colorData.size();) {
@@ -116,13 +114,9 @@ void FileReader::processRGBA(const string& filename) {
 }
 
 void FileReader::calculateElements() {
-#ifdef DEVELOP
-	cout << "FileReader: " << DrawDirection(getDirection()) << " F: " << (stepping.frame + 1) << endl;
-#endif
+	DebugActorsAppend("FileReader: " << DrawDirection(getDirection()) << " F: " << (stepping.frame + 1) << " ");
 	for (uint16_t c = 0; c < frames->second[stepping.frame].size(); ++c) {
-#ifdef DEVELOP
-		cout << "element: " <<  to_string(c)  << " -> " << frames->second[stepping.frame].at(c).getHex() << endl;
-#endif
+		DebugActorsAppend(c << "=" << frames->second[stepping.frame].at(c).getHex() << " ");
 		changeElementColor(c, frames->second[stepping.frame].at(c), filter);
 	}
 }

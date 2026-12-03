@@ -29,11 +29,7 @@ void StepActor::changeFrameElement(uint16_t index, const Color& color, Direction
 	float percent = stepPercent * stepping.step;
 	if (direction == Directions::Backward) percent = 100 - percent;
 
-#ifdef DEVELOP
-	if (Log::isLogging(LOG_DEBUG)) {
-		cout << "Element " << index + 1 << " faded " << percent << "%" << endl;
-	}
-#endif
+	DebugActorsAppend("Element " << index + 1 << " faded " << percent << "% ");
 
 	changeElementColor(index, color.fade(percent), filter);
 }
@@ -78,16 +74,13 @@ StepActor::FrameTransition StepActor::changeFrameElementCommon(const Directions&
 		next    = stepping.frame;
 	}
 
-#ifdef DEVELOP
-	if (Log::isLogging(LOG_DEBUG)) {
-		cout
-			<< "Frame " << std::setw(2) << static_cast<uint16_t>(stepping.frame + 1)
-			<< " to "   << std::setw(2) << static_cast<uint16_t>(next + 1)
-			<< " Step " << std::setw(1) << static_cast<uint16_t>(stepping.step + 1)
-			<< " to "   << std::setw(1) << static_cast<uint16_t>(stepping.steps)
-			<< " "      << std::setw(6) << std::fixed << std::setprecision(2) << percent << "%" << endl;
-	}
-#endif
+	DebugActorsAppend(
+		"Frame " << std::setw(2) << static_cast<uint16_t>(stepping.frame + 1) <<
+		" to "   << std::setw(2) << static_cast<uint16_t>(next + 1) <<
+		" Step " << std::setw(1) << static_cast<uint16_t>(stepping.step + 1) <<
+		" to "   << std::setw(1) << static_cast<uint16_t>(stepping.steps) <<
+		" "      << std::setw(6) << std::fixed << std::setprecision(2) << percent << "% "
+	);
 	return {percent, next};
 }
 
