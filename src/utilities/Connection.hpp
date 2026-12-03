@@ -58,25 +58,7 @@ protected:
 	 * Prepares the data and send to the connection.
 	 * @param data
 	 */
-	virtual void transferToConnection(vector<uint8_t>& data) const {
-#ifdef SHOW_OUTPUT
-		std::stringstream ss;
-		ss << "Data to be sent:" << std::endl;
-		uint8_t count = MAX_DUMP_COLUMNS;
-		for (auto b : data) {
-			ss << std::hex << std::uppercase << std::setfill('0') << std::setw(2) << static_cast<int>(b) << ' ';
-			if (not --count) {
-				count = MAX_DUMP_COLUMNS;
-				ss << std::endl;
-			}
-		}
-		ss << std::endl;
-		LogDebug(ss.str());
-#else
-		// To avoid unused parameter warning.
-		static_cast<void>(data);
-#endif
-	}
+	virtual void transferToConnection(vector<uint8_t>& data) const = 0;
 
 	/**
 	 * Reads from connection.
@@ -84,6 +66,25 @@ protected:
 	 * @return
 	 */
 	virtual vector<uint8_t> transferFromConnection(uint size) const = 0;
+
+#ifdef DEBUG_DEVICES
+	/**
+	 * @return data as hex, MAX_DUMP_COLUMNS values per line.
+	 */
+	static string dumpData(const vector<uint8_t>& data) {
+		std::ostringstream ss;
+		ss << std::hex << std::uppercase << std::setfill('0');
+		uint8_t count = MAX_DUMP_COLUMNS;
+		for (auto b : data) {
+			ss << std::setw(2) << static_cast<int>(b) << ' ';
+			if (not --count) {
+				count = MAX_DUMP_COLUMNS;
+				ss << endl;
+			}
+		}
+		return ss.str();
+	}
+#endif
 
 };
 

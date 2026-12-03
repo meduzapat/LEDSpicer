@@ -43,7 +43,7 @@ void Device::terminate() {
 }
 
 Device* Device::setLed(uint16_t led, uint8_t intensity) {
-#ifdef DEVELOP
+#ifdef DEBUG_DEVICES
 	validateLed(led);
 #endif
 	LEDs[led] = intensity;
@@ -56,7 +56,7 @@ Device* Device::setLeds(uint8_t intensity) {
 }
 
 uint8_t* Device::getLed(uint16_t ledPos) {
-#ifdef DEVELOP
+#ifdef DEBUG_DEVICES
 	validateLed(ledPos);
 #endif
 	return &LEDs.at(ledPos);
@@ -138,9 +138,7 @@ uint16_t Device::getNumberOfLeds() const {
 void Device::packData() {
 	// If nothing changed do not send data.
 	if (LEDs == oldLEDs) {
-#ifdef SHOW_OUTPUT
-	LogDebug("No changes, data not sent for " + getFullName());
-#endif
+		DebugDevices("No changes, data not sent for " << getFullName());
 		return;
 	}
 	transfer();

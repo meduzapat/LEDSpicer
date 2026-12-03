@@ -342,7 +342,6 @@ int main(int argc, char **argv) {
 
 	try {
 
-#ifndef DRY_RUN
 		// Fork before anything starts a thread (libusb, PulseAudio), threads do not survive it.
 		if (DataLoader::getMode() == DataLoader::Modes::Normal) {
 			LogDebug("Daemonizing");
@@ -350,7 +349,6 @@ int main(int argc, char **argv) {
 				throw Error("Unable to daemonize");
 			LogDebug("Daemonized");
 		}
-#endif
 
 		signal(SIGTERM, Main::terminate);
 		signal(SIGQUIT, Main::terminate);
