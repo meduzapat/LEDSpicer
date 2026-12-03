@@ -53,15 +53,12 @@ void Main::run() {
 	while (running) {
 
 		// Frame begins.
-		start = high_resolution_clock::now();
+		start = steady_clock::now();
 
 		if (not messages.read()) {
+			BenchmarkStart(animation);
 			currentProfile->runFrame();
-#ifdef BENCHMARK
-			// Time message needs reset.
-			timeMessage = {};
-			timeAnimation = duration_cast<milliseconds>(high_resolution_clock::now() - start);
-#endif
+			BenchmarkEnd(animation, "Animation");
 			sendData();
 			continue;
 		}
@@ -212,9 +209,7 @@ void Main::run() {
 		// Other request that are not handled yet by ledspicerd.
 		default: break;
 		}
-#ifdef BENCHMARK
-		timeMessage = duration_cast<milliseconds>(high_resolution_clock::now() - start);
-#endif
+		BenchmarkEnd(start, "Message");
 		if (newProfile) {
 			newProfile->enableAnimations(not (Utility::globalFlags & FLAG_NO_ANIMATIONS));
 			newProfile->enableInputs(not (Utility::globalFlags & FLAG_NO_INPUTS));
@@ -506,7 +501,6 @@ Profile* Main::craftProfile(const string& name, const string& platform, const st
 }
 
 void Main::changeProfile(Profile* to, bool store) {
-	// TODO add benchmark timers
 	// If there is a profile and replace flag, replace current profile.
 	bool replace {profiles.size() and (Utility::globalFlags & FLAG_REPLACE)};
 	if (to) {
@@ -529,8 +523,9 @@ void Main::changeProfile(Profile* to, bool store) {
 		transition->activate(currentProfile, to);
 		// Run transition.
 		while (true) {
-			start = high_resolution_clock::now();
+			start = steady_clock::now();
 			if (not transition->run()) break;
+			BenchmarkEnd(start, "Transition");
 			sendData();
 		}
 		transition->deactivate();

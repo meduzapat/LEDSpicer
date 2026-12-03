@@ -57,8 +57,8 @@
 #endif
 
 #ifdef BENCHMARK
-	#define BenchmarkStart(timer)      const auto timer {std::chrono::steady_clock::now()}
-	#define BenchmarkEnd(timer, label) DEBUG_PRINT(label << ": " << std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - timer).count() << "us")
+	#define BenchmarkStart(timer)      const auto timer {steady_clock::now()}
+	#define BenchmarkEnd(timer, label) DEBUG_PRINT(label << ": " << duration_cast<std::chrono::microseconds>(steady_clock::now() - timer).count() << "us")
 #else
 	#define BenchmarkStart(timer)      {}
 	#define BenchmarkEnd(timer, label) {}

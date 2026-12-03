@@ -67,10 +67,10 @@ public:
 protected:
 
 	/// Shared frame anchor — all timers use this as their "now".
-	inline static system_clock::time_point frameTime = system_clock::now();
+	inline static steady_clock::time_point frameTime = steady_clock::now();
 
 	/// Calculated timepoint to finish.
-	system_clock::time_point timeOnExpiration = {};
+	steady_clock::time_point timeOnExpiration = {};
 
 };
 

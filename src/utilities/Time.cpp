@@ -31,13 +31,13 @@ Time::Time(float seconds) {
 }
 
 void Time::reset(uint milliseconds) {
-	timeOnExpiration = std::chrono::system_clock::now() + std::chrono::milliseconds(milliseconds);
+	timeOnExpiration = steady_clock::now() + std::chrono::milliseconds(milliseconds);
 }
 
 bool Time::isTime() const {
-	return (std::chrono::system_clock::now() > timeOnExpiration);
+	return (steady_clock::now() > timeOnExpiration);
 }
 
 void Time::setFrameTime() {
-	frameTime = system_clock::now();
+	frameTime = steady_clock::now();
 }
