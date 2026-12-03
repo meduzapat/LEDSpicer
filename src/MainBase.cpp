@@ -45,12 +45,12 @@ MainBase::MainBase() :
 
 MainBase::~MainBase() {
 
+	DataLoader::destroyCache();
+
 	for (auto& dh : DeviceHandler::deviceHandlers) {
 		delete dh.second;
 		DebugCore("Device Handler of type " << dh.first << " instance deleted");
 	}
-
-	DataLoader::destroyCache();
 
 	USB::closeSession();
 }
