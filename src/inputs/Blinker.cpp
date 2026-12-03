@@ -44,7 +44,7 @@ void Blinker::process() {
 			continue;
 
 		if (itemsUMap.exists(event.trigger)) {
-			LogDebug("key: " + event.trigger + " adds: " + to_string(times) + " times to element: " + itemsUMap[event.trigger]->getName());
+			DebugInputs("key: " << event.trigger << " adds: " << times << " times to element: " << itemsUMap[event.trigger]->getName());
 			// switch
 			if (blinkingItems.exists(event.trigger))
 				blinkingItems[event.trigger].times = 0;

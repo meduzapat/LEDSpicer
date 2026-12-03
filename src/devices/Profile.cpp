@@ -28,14 +28,10 @@ ElementItemUMap Profile::temporaryOnElements;
 GroupItemUMap   Profile::temporaryOnGroups;
 
 Profile::~Profile() {
-#ifdef DEVELOP
-	cout << "Removing profile actors" << endl;
-#endif
+	DebugCore("Removing profile actors");
 	for (auto a : animations) delete a;
 
-#ifdef DEVELOP
-	cout << "Removing profile inputs" << endl;
-#endif
+	DebugCore("Removing profile inputs");
 	for (auto i : inputs) delete i;
 }
 

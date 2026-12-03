@@ -64,7 +64,7 @@ void Mame::process() {
 		if (not itemsUMap.exists(parts[0])) continue;
 
 		bool on = not parts[1].empty() and parts[1][0] != '0';
-		LogDebug("Sending: " + parts[0] + " " + (on ? "on" : "off"));
+		DebugInputs("Sending: " << parts[0] << " " << (on ? "on" : "off"));
 
 		if (on) {
 			if (not controlledItems.exists(parts[0]))

@@ -47,19 +47,17 @@ void Network::process() {
 	string buffer;
 	if (not sock.receive(buffer)) return;
 
-	Log::debug("Message received " + buffer);
+	LogDebug("Message received " + buffer);
 	if (buffer.empty()) return;
 	buffer = Utility::extractChars(buffer, FIRST_CHARACTER, ID_GROUP_SEPARATOR); // space to |
 	for (string& entry : Utility::explode(buffer, ID_GROUP_SEPARATOR)) {
-#ifdef DEVELOP
-		LogDebug("Processing " + entry);
-#endif
+		DebugInputs("Processing " << entry);
 		if (itemsUMap.exists(entry)) {
 			if (removeControlledItemByTrigger(entry)) {
-				LogDebug("map " + entry +" Off");
+				DebugInputs("map " << entry << " Off");
 			}
 			else {
-				LogDebug("map " + entry +" On");
+				DebugInputs("map " << entry << " On");
 				controlledItems.emplace(entry, itemsUMap[entry]);
 			}
 		}

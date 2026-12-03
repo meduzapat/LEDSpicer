@@ -47,9 +47,7 @@ MainBase::~MainBase() {
 
 	for (auto& dh : DeviceHandler::deviceHandlers) {
 		delete dh.second;
-#ifdef DEVELOP
-		LogDebug("Device Handler of type " + dh.first + " instance deleted");
-#endif
+		DebugCore("Device Handler of type " << dh.first << " instance deleted");
 	}
 
 	DataLoader::destroyCache();

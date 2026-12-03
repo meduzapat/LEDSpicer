@@ -99,11 +99,11 @@ void Actions::process() {
 		// Non Grouped elements.
 		if (not groupMapLookup.exists(event.trigger)) {
 			if (blinkingItems.exists(event.trigger)) {
-				LogDebug("key: " + event.trigger + " for " + itemsUMap[event.trigger]->getName() + " stop blinking");
+				DebugInputs("key: " << event.trigger << " for " << itemsUMap[event.trigger]->getName() << " stop blinking");
 				blinkingItems.erase(event.trigger);
 			}
 			else {
-				LogDebug("key: " + event.trigger + " for " + itemsUMap[event.trigger]->getName() + " start blinking");
+				DebugInputs("key: " << event.trigger << " for " << itemsUMap[event.trigger]->getName() << " start blinking");
 				blinkingItems.emplace(event.trigger, itemsUMap[event.trigger]);
 			}
 			continue;
@@ -121,7 +121,7 @@ void Actions::process() {
 		blinkingItems.erase(event.trigger);
 		blinkingItems.emplace(groupMap.next->map, groupMap.next->item);
 		groupMap.next->active = true;
-		LogDebug("key: " + event.trigger + " for " + groupMap.item->getName() + " switches to: " + groupMap.next->item->getName());
+		DebugInputs("key: " << event.trigger << " for " << groupMap.item->getName() << " switches to: " << groupMap.next->item->getName());
 	}
 }
 
