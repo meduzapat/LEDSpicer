@@ -35,6 +35,21 @@ std::vector<FakeTransfer> fakeTransfers;
 int libusb_init(libusb_context** ctx) {
 	LogNotice("Using a Fake libusb");
 	if (fakeFailInit) return LIBUSB_ERROR_IO;
+	// Seeded once, a reopened session keeps its bus. Tests leave the variable unset and fill fakeDevices themselves.
+	const char* bus = getenv(FAKE_USB_ENV);
+	if (bus and fakeDevices.empty()) {
+		for (const string& board : Utility::explode(bus, ' ')) {
+			const vector<string> ids(Utility::explode(board, ':'));
+			libusb_device* device = new libusb_device();
+			device->descriptor.idVendor  = stoi(ids.at(0), nullptr, 16);
+			device->descriptor.idProduct = stoi(ids.at(1), nullptr, 16);
+			if (ids.size() > 2) device->descriptor.bcdDevice = stoi(ids[2], nullptr, 16);
+			// One port per board keeps the listed order for topology based ids.
+			device->ports = {static_cast<uint8_t>(fakeDevices.size() + 1)};
+			fakeDevices.push_back(device);
+			LogInfo("Fake board " + board);
+		}
+	}
 	*ctx = new libusb_context();
 	return LIBUSB_SUCCESS;
 }

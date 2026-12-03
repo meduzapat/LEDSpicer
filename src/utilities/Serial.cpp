@@ -26,14 +26,14 @@ using namespace LEDSpicer::Utilities;
 
 Serial::Serial(const string& port) : port(port) {
 #ifdef DRY_RUN
-	// Ignore dry-run if /dev/null is used (unit test).
-	if (port.empty() or port == "/dev/null") return;
+	// Ignore dry-run if /dev/null is used (unit test), autodetection is faked too so real boards stay untouched.
+	if (port == "/dev/null") return;
 	// Prepare a fake port to simulate serial communication.
 	char slaveName[256] {0};
 	if (openpty(&fakeFD, &fd, slaveName, nullptr, nullptr) != 0)
 		throw Error("Can't open fake port ");
 	this->port = string(slaveName);
-	LogInfo("Port " + port + " replaced with fake port " + this->port);
+	LogInfo("Port " + (port.empty() ? string("autodetect") : port) + " replaced with fake port " + this->port);
 	// Close it so the real open can take place.
 	close(fd);
 	fd = -1;
@@ -156,6 +156,10 @@ void Serial::disconnect() {
 
 void Serial::transferToConnection(vector<uint8_t>& data) const {
 	DebugDevices("Data to be sent:\n" << dumpData(data));
+#ifdef DRY_RUN
+	// Nothing reads the fake port, drop the last frame so writes never block.
+	if (fakeFD >= 0) tcflush(fakeFD, TCIFLUSH);
+#endif
 	size_t totalWritten = 0;
 	while (totalWritten < data.size()) {
 		ssize_t written = write(fd, data.data() + totalWritten, data.size() - totalWritten);
