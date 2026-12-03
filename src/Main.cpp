@@ -361,12 +361,6 @@ int main(int argc, char **argv) {
 		profile.clear();
 		configFile.clear();
 
-#ifdef DEVELOP
-	// force debug mode logging.
-	Log::logToStdTerm(DataLoader::getMode() != DataLoader::Modes::Normal);
-	Log::setLogLevel(LOG_DEBUG);
-#endif
-
 		// Instantiate the main program.
 		Main ledspicer;
 

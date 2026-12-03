@@ -51,7 +51,6 @@ option(ENABLE_RASPBERRYPI "Enables the output plugin raspberrypi"    OFF)
 option(ENABLE_ADALIGHT    "Enables the output plugin adalight"       OFF)
 option(ENABLE_MISTER      "Enables compiling MiSTer only features"   OFF)
 # Development flags
-option(ENABLE_DEVELOP       "Enables development mode"                 OFF)
 option(ENABLE_TESTS         "Enables building and running tests"       OFF)
 option(ENABLE_DRY_RUN       "Enables dry run mode using mock hardware" OFF)
 option(ENABLE_BENCHMARK     "Enables displaying timing information"    OFF)
@@ -65,11 +64,6 @@ foreach(section ACTORS INPUTS DEVICES CORE)
 		add_compile_definitions(DEBUG_${section}=1)
 	endif()
 endforeach()
-
-if(ENABLE_DEVELOP)
-	# adds extra debugging logs
-	add_compile_definitions(DEVELOP=1)
-endif()
 
 if(ENABLE_BENCHMARK)
 	# times every stage of the frame, needs logLevel Debug to be displayed
@@ -477,7 +471,6 @@ Data dir     : ${PROJECT_DATA_DIR}
 Config dir   : ${PROJECT_CONF_DIR}
 Run tests    : ${ENABLE_TESTS}
 ------ Special modes --------
-Develop mode : ${ENABLE_DEVELOP}
 Dry run mode : ${ENABLE_DRY_RUN}
 Benchmark    : ${ENABLE_BENCHMARK}
 Debug actor  : ${ENABLE_DEBUG_ACTORS}
