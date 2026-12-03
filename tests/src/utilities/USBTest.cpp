@@ -134,6 +134,22 @@ TEST_F(USBTest, ConnectDisconnect) {
 	Log::setLogLevel(LOG_NOTICE);
 }
 
+TEST_F(USBTest, SeedsBoardsFromEnvironment) {
+	setenv(FAKE_USB_ENV, "9999:abcd 1234:abcd:2", 1);
+	MockUSB usb(0x0200, 0, 1, 5);
+	unsetenv(FAKE_USB_ENV);
+
+	ASSERT_EQ(fakeDevices.size(), 2u);
+	EXPECT_EQ(fakeDevices[1]->descriptor.idVendor,  0x1234);
+	EXPECT_EQ(fakeDevices[1]->descriptor.idProduct, 0xABCD);
+	EXPECT_EQ(fakeDevices[1]->descriptor.bcdDevice, 2);
+	EXPECT_EQ(fakeDevices[1]->ports, vector<uint8_t>{2});
+
+	// Skips the decoy, finds the seeded board.
+	usb.connect();
+	usb.disconnect();
+}
+
 TEST_F(USBTest, ConnectNoDevice) {
 	MockUSB usb(0x0200, 0, 1, 5);
 	EXPECT_THROW(usb.connect(), Error);
