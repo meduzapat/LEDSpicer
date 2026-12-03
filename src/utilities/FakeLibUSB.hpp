@@ -95,6 +95,9 @@ extern bool fakeFailInit;
 extern bool fakeFailOpen;
 extern std::vector<libusb_device*> fakeDevices;  // Pre-populate in tests.
 
+/// Boards a dry run daemon finds on the bus: space separated vid:pid[:bcdDevice], in hex.
+#define FAKE_USB_ENV "LEDSPICER_FAKE_USB"
+
 /// One recorded outgoing control transfer.
 struct FakeTransfer {
 	uint16_t             wValue;

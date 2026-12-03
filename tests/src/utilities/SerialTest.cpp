@@ -140,6 +140,22 @@ TEST_F(SerialTest, SendAndReceive) {
 	serial.disconnect();
 }
 
+TEST_F(SerialTest, AutodetectUsesFakePort) {
+	TestSerial serial("");
+	EXPECT_EQ(serial.getPort().rfind("/dev/pts/", 0), 0u);
+	serial.connect();
+	serial.disconnect();
+}
+
+TEST_F(SerialTest, FakePortNeverBlocks) {
+	TestSerial serial("veryunlikely-to-exist");
+	serial.connect();
+	// 1 MB is well past the pty buffer, and nothing reads the master side.
+	vector<uint8_t> frame(1024);
+	for (uint16_t c = 0; c < 1024; ++c) serial.transferToConnection(frame);
+	serial.disconnect();
+}
+
 // Main function for running tests
 int main(int argc, char **argv) {
 	::testing::InitGoogleTest(&argc, argv);
