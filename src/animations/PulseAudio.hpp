@@ -21,8 +21,6 @@
  */
 
 #include <pulse/pulseaudio.h>
-#include <pulse/error.h>
-#include <mutex>
 #include <atomic>
 
 #include "AudioActor.hpp"
@@ -33,6 +31,9 @@
 #define SAMPLE_FORMAT PA_SAMPLE_FLOAT32
 #define RATE 60
 
+/// Monitor of whatever sink is the default when the stream connects, resolved by the server.
+#define DEFAULT_MONITOR "@DEFAULT_MONITOR@"
+
 /// Seconds to wait between reconnection attempts.
 #define RECONNECT_WAIT 3
 
@@ -40,7 +41,9 @@ namespace LEDSpicer::Animations {
 
 /**
  * LEDSpicer::Animations::PulseAudio
- * Pulseaudio output plugin.
+ * PulseAudio (or pipewire-pulse) monitor actor.
+ * All connection handling runs on the PulseAudio main loop thread, one connection feeds every instance.
+ * Waits for the server (user login), reconnects on failure and follows default sink changes.
  */
 class PulseAudio: public AudioActor {
 
@@ -58,77 +61,93 @@ protected:
 	static pa_context* context;
 	static pa_stream* stream;
 
+	/// One shot timer that runs the next connection attempt.
+	static pa_time_event* retry;
+
 	static uint8_t instances;
 
-	static string source;
+	/// Default sink at connection time, to detect changes.
+	static string sink;
 
-	/// To avoid updating when is reading the buffer.
-	static std::mutex mutex;
+	static bool
+		reconnecting, /// Retry timer armed.
+		failing;      /// Outage in progress, already logged.
 
-	/// Raw peak data.
-	static vector<uint8_t> rawData;
-
-	/// Connection state.
-	enum class State : uint8_t {
-		Disconnected, /// Nothing initialized.
-		Connecting,   /// First connection in progress.
-		Connected,    /// Stream ready, processing audio.
-		Reconnecting, /// Background thread retrying connection.
-		ShuttingDown  /// Destructor signaled, stop reconnecting.
-	};
-	static std::atomic<State> state;
+	/// Latest peaks in %, written by the main loop thread.
+	static std::atomic<uint8_t>
+		peakL,
+		peakR;
 
 	/**
-	 * Establishes the connection to PulseAudio.
-	 * Extracted from constructor to allow reconnection.
+	 * Creates a context and starts connecting it.
 	 */
 	static void connect();
 
 	/**
-	 * Closes the connection to PulseAudio.
+	 * Releases the stream and context, clears the peaks.
 	 */
 	static void disconnect();
 
 	/**
-	 * Schedules a reconnection attempt in a background thread.
-	 * Will retry until connected or shutdown.
+	 * Arms the retry timer, once per attempt.
 	 */
 	static void scheduleReconnect();
 
 	/**
-	 * Callback function for when the context state is set.
+	 * Logs the first failure of an outage as a warning, the rest as debug, then schedules a reconnection.
+	 * @param reason
+	 */
+	static void fail(const string& reason);
+
+	/**
+	 * Retry timer callback, replaces the current connection.
+	 * @param api
+	 * @param event
+	 * @param tv
+	 * @param userdata
+	 */
+	static void onRetry(pa_mainloop_api* api, pa_time_event* event, const struct timeval* tv, void* userdata);
+
+	/**
+	 * On ready, subscribes to server changes and opens the monitor stream.
 	 * @param context
 	 * @param userdata
 	 */
 	static void onContextSetState(pa_context* context, void* userdata);
 
 	/**
-	 * Callback function for when the stream is state is set.
+	 * Server event (default sink or source changed), queries the server info.
+	 * @param context
+	 * @param type
+	 * @param idx
+	 * @param userdata
+	 */
+	static void onContextEvent(pa_context* context, pa_subscription_event_type_t type, uint32_t idx, void* userdata);
+
+	/**
+	 * Stores the default sink on first call, reconnects if it changed afterwards.
+	 * @param context
+	 * @param info
+	 * @param userdata
+	 */
+	static void onServerInfo(pa_context* context, const pa_server_info* info, void* userdata);
+
+	/**
+	 * Clears the outage on ready, reconnects on failure.
 	 * @param stream
 	 * @param userdata
 	 */
 	static void onStreamSetState(pa_stream* stream, void* userdata);
 
 	/**
-	 * Callback function for when the stream is ready to read.
+	 * Stores the peaks of the fragment.
 	 * @param stream
 	 * @param length
 	 * @param userdata
 	 */
 	static void onStreamRead(pa_stream* stream, size_t length, void* userdata);
 
-	/**
-	 * Callback function for when the sink info is ready.
-	 * @param context
-	 * @param info
-	 * @param eol
-	 * @param userdata
-	 */
-	static void onSinkInfo(pa_context* context, const pa_sink_info* info, int eol, void* userdata);
-
 	void calcPeak() override;
-
-	void calculateElements() override;
 
 };
 
