@@ -29,8 +29,6 @@ void StepActor::changeFrameElement(uint16_t index, const Color& color, Direction
 	float percent = stepPercent * stepping.step;
 	if (direction == Directions::Backward) percent = 100 - percent;
 
-	DebugActorsAppend("Element " << index + 1 << " faded " << percent << "% ");
-
 	changeElementColor(index, color.fade(percent), filter);
 }
 
