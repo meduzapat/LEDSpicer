@@ -228,9 +228,9 @@ public:
 	static void drawColors(const vector<const Color*>& colors);
 
 	/**
-	 * Output the current color HEX.
+	 * @return the color as #RRGGBB.
 	 */
-	void drawHex() const;
+	string getHex() const;
 
 	/**
 	 * Draws the current color name.

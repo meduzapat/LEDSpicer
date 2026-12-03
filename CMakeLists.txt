@@ -56,6 +56,17 @@ option(ENABLE_TESTS       "Enables building and running tests"       OFF)
 option(ENABLE_DRY_RUN     "Enables dry run mode using mock hardware" OFF)
 option(ENABLE_BENCHMARK   "Enables displaying timing information"    OFF)
 option(ENABLE_SHOW_OUTPUT "Enables dumping the data sent to devices" OFF)
+# Debug output sections, printed to the terminal only (-f)
+option(ENABLE_DEBUG_ACTORS  "Enables actors debug output"  OFF)
+option(ENABLE_DEBUG_INPUTS  "Enables inputs debug output"  OFF)
+option(ENABLE_DEBUG_DEVICES "Enables devices debug output" OFF)
+option(ENABLE_DEBUG_CORE    "Enables core debug output"    OFF)
+
+foreach(section ACTORS INPUTS DEVICES CORE)
+	if(ENABLE_DEBUG_${section})
+		add_compile_definitions(DEBUG_${section}=1)
+	endif()
+endforeach()
 
 if(ENABLE_DEVELOP)
 	# adds extra debugging logs
@@ -477,6 +488,10 @@ Develop mode : ${ENABLE_DEVELOP}
 Dry run mode : ${ENABLE_DRY_RUN}
 Benchmark    : ${ENABLE_BENCHMARK}
 Show output  : ${ENABLE_SHOW_OUTPUT}
+Debug actor  : ${ENABLE_DEBUG_ACTORS}
+Debug input  : ${ENABLE_DEBUG_INPUTS}
+Debug device : ${ENABLE_DEBUG_DEVICES}
+Debug core   : ${ENABLE_DEBUG_CORE}
 MiSTer code  : ${ENABLE_MISTER}
 ---- Conditional Actors -----
 PULSE AUDIO  : ${ENABLE_PULSEAUDIO}

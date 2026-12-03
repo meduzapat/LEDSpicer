@@ -121,9 +121,7 @@ void FileReader::calculateElements() {
 #endif
 	for (uint16_t c = 0; c < frames->second[stepping.frame].size(); ++c) {
 #ifdef DEVELOP
-		cout << "element: " <<  to_string(c)  << " -> ";
-		frames->second[stepping.frame].at(c).drawHex();
-		cout << endl;
+		cout << "element: " <<  to_string(c)  << " -> " << frames->second[stepping.frame].at(c).getHex() << endl;
 #endif
 		changeElementColor(c, frames->second[stepping.frame].at(c), filter);
 	}
