@@ -85,4 +85,4 @@ jobs:
             echo "::error::COPR_WEBHOOK_URL secret is not set."
             exit 1
           fi
-          curl -X POST --fail-with-body -sS "$COPR_WEBHOOK_URL"
+          curl -X POST --proto =https --fail-with-body -sS "$COPR_WEBHOOK_URL"
