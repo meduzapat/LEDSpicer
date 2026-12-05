@@ -19,13 +19,16 @@ jobs:
   # ---------------------------------------------------------------------------
   aur:
     runs-on: ubuntu-latest
+    environment: release
     steps:
       - name: Check out the released tag
         uses: actions/checkout@v6
 
       - name: Verify the AUR key is configured
+        env:
+          AUR_SSH_PRIVATE_KEY: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
         run: |
-          if [ -z "${{ secrets.AUR_SSH_PRIVATE_KEY }}" ]; then
+          if [ -z "$AUR_SSH_PRIVATE_KEY" ]; then
             echo "::error::AUR_SSH_PRIVATE_KEY secret is not set."
             exit 1
           fi
@@ -72,11 +75,14 @@ jobs:
   # ---------------------------------------------------------------------------
   copr:
     runs-on: ubuntu-latest
+    environment: release
     steps:
       - name: Trigger the COPR build
+        env:
+          COPR_WEBHOOK_URL: ${{ secrets.COPR_WEBHOOK_URL }}
         run: |
-          if [ -z "${{ secrets.COPR_WEBHOOK_URL }}" ]; then
+          if [ -z "$COPR_WEBHOOK_URL" ]; then
             echo "::error::COPR_WEBHOOK_URL secret is not set."
             exit 1
           fi
-          curl -X POST --fail-with-body -sS "${{ secrets.COPR_WEBHOOK_URL }}"
+          curl -X POST --fail-with-body -sS "$COPR_WEBHOOK_URL"
