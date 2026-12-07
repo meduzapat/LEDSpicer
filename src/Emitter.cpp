@@ -393,6 +393,9 @@ GameRecord parseGameDataV2(const string& rom, std::ifstream& file, const string&
 		layoutIds = Utility::explode(attrs[LAYOUTS], ','),
 		buttons   = Utility::explode(attrs[BUTTONS], ',');
 
+	if (buttons.size() > 1 and buttons.size() != layoutIds.size())
+		throw Error("Invalid buttons list for ") << rom;
+
 	for (size_t pIx = 0; pIx < layoutIds.size(); ++pIx) {
 
 		if (layoutIds[pIx].empty())
@@ -404,7 +407,10 @@ GameRecord parseGameDataV2(const string& rom, std::ifstream& file, const string&
 		if (not buttons.empty())
 			pd.buttons = buttons.size() == 1 ? buttons[0] : buttons[pIx];
 
-		const string& layout = layouts.at(layoutIds[pIx]);
+		if (not layouts.exists(layoutIds[pIx]))
+			throw Error("Unknown layout ") << layoutIds[pIx] << " for " << rom;
+
+		const string& layout = layouts[layoutIds[pIx]];
 		if (xml.Parse(layout.c_str(), layout.size()) != tinyxml2::XML_SUCCESS)
 			throw Error("Invalid games data file ") << layout;
 
@@ -443,9 +449,11 @@ GameRecord parseMame(const string& rom) {
 	if (xml.Parse(output.c_str(), output.size()) != tinyxml2::XML_SUCCESS)
 		throw Error("Invalid games data file") << output;
 
-	tinyxml2::XMLElement
-		* machine = xml.RootElement()->FirstChildElement(MAME_MACHINE_NODE),
-		* element = machine->FirstChildElement(MAME_INPUT_NODE);
+	tinyxml2::XMLElement* machine = xml.RootElement()->FirstChildElement(MAME_MACHINE_NODE);
+	if (not machine)
+		throw Error("Game ") << rom << " no player data found";
+
+	tinyxml2::XMLElement* element = machine->FirstChildElement(MAME_INPUT_NODE);
 	if (not element)
 		throw Error("Missing input node for ") << rom;
 
