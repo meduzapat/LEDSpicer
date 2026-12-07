@@ -580,7 +580,11 @@ void processControl(PlayerData& pd, StringUMap& attrs, bool compressed) {
 
 void decorateWithColorsIni(const string& rom, GameRecord& gr) {
 
-	for (const string& line : readIniSection(COLORINI_FILE, rom)) {
+	vector<string> lines = readIniSection(COLORINI_FILE, rom);
+	if (lines.empty() and not gr.parent.empty())
+		lines = readIniSection(COLORINI_FILE, gr.parent);
+
+	for (const string& line : lines) {
 
 		auto parts = Utility::explode(line, '=');
 		if (parts.size() != 2)

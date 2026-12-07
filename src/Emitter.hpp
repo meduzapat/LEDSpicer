@@ -152,6 +152,7 @@ GameRecord parseControlsIni(const string& rom);
 
 /**
  * Decorate the game record with colors from the color.ini file.
+ * A clone without a section uses its parent's.
  * @param rom
  * @param gr
  */
