@@ -249,11 +249,10 @@ int main(int argc, char **argv) {
 					LogNotice("No player data detected");
 				}
 				else {
-					if (useColors)
-						decorateWithColorsIni(data[0], gd);
-
 					// Craft Profile mode
 					if (craftProfile) {
+						if (useColors)
+							decorateWithColorsIni(data[0], gd);
 						msg.setType(Message::Types::CraftProfile);
 						for (string& s : gd.toString())
 							msg.addData(s);
