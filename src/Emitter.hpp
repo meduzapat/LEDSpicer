@@ -42,6 +42,7 @@
 #define BUTTONS "b"
 #define WAYS    "w"
 #define COINS   "cs"
+#define LAYOUTS "c"
 
 // MAME fields.
 #define MAME_MACHINE_NODE "machine"
@@ -100,7 +101,8 @@ struct GameRecord {
 
 	string
 		players = "0",
-		coins   = "0";
+		coins   = "0",
+		parent  = "";
 
 	unordered_map<string, PlayerData> playersData;
 
@@ -134,6 +136,17 @@ int main(int argc, char **argv);
 string getNext(int index, int total, char **argv);
 
 GameRecord parseMameDataFile(const string& rom);
+
+/**
+ * Reads a v2 games data file, the header line was already read.
+ * Layouts (L) come first, a clone (K) inherits from the closest machine (M) above it.
+ * @param rom
+ * @param file
+ * @param header
+ * @return
+ */
+GameRecord parseGameDataV2(const string& rom, std::ifstream& file, const string& header);
+
 GameRecord parseMame(const string& rom);
 GameRecord parseControlsIni(const string& rom);
 
@@ -190,6 +203,14 @@ vector<string> readIniSection(const string& file, const string& name);
  * @return
  */
 GameRecord parseMameData(const string& rom, tinyxml2::XMLElement* inputNode, bool compressed);
+
+/**
+ * Adds one control node's controllers, ways and buttons to the player.
+ * @param pd
+ * @param attrs
+ * @param compressed true for games data file names, false for MAME names.
+ */
+void processControl(PlayerData& pd, StringUMap& attrs, bool compressed);
 
 void controlIniController2ledspicer(const string& controller, PlayerData& pd);
 

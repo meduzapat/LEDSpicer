@@ -308,7 +308,11 @@ GameRecord parseMameDataFile(const string& rom) {
 		line,
 		machine = "<M n=\"" + rom + "\"";
 
-	while (std::getline(file, line)) {
+	std::getline(file, line);
+	if (line.compare(0, 3, "<GD") == 0)
+		return parseGameDataV2(rom, file, line);
+
+	do {
 		if (line.compare(0, machine.size(), machine) != 0)
 			continue;
 
@@ -319,8 +323,98 @@ GameRecord parseMameDataFile(const string& rom) {
 			throw Error("Invalid games data file ") << line;
 
 		return parseMameData(rom, xml.RootElement(), true);
-	}
+	} while (std::getline(file, line));
 	throw Error("Game ") << rom << " no player data found";
+}
+
+GameRecord parseGameDataV2(const string& rom, std::ifstream& file, const string& header) {
+
+	if (header.compare(0, 9, "<GD v=\"2\"") != 0)
+		throw Error("Unsupported games data file version ") << header;
+
+	StringUMap layouts;
+	bool isClone = false;
+	string
+		line,
+		parentLine,
+		machine = "<M n=\"" + rom + "\"",
+		clone   = "<K n=\"" + rom + "\"";
+
+	while (std::getline(file, line)) {
+
+		if (line.compare(0, 7, "<L id=\"") == 0) {
+			layouts.emplace(line.substr(7, line.find('"', 7) - 7), line);
+			continue;
+		}
+
+		if (line.compare(0, 3, "<M ") == 0) {
+			if (line.compare(0, machine.size(), machine) == 0)
+				break;
+			parentLine = line;
+			continue;
+		}
+
+		if (line.compare(0, clone.size(), clone) == 0) {
+			isClone = true;
+			break;
+		}
+	}
+
+	if (not file)
+		throw Error("Game ") << rom << " no player data found";
+
+	LogDebug("Game data: " + line);
+
+	GameRecord tempData;
+	tinyxml2::XMLDocument xml;
+	if (xml.Parse(line.c_str(), line.size()) != tinyxml2::XML_SUCCESS)
+		throw Error("Invalid games data file ") << line;
+
+	StringUMap attrs = XMLHelper::processNode(xml.RootElement());
+
+	// Clone: parent attributes, overridden by the clone's own.
+	if (isClone) {
+		if (xml.Parse(parentLine.c_str(), parentLine.size()) != tinyxml2::XML_SUCCESS)
+			throw Error("Invalid games data file ") << parentLine;
+		StringUMap parentAttrs = XMLHelper::processNode(xml.RootElement());
+		tempData.parent = parentAttrs["n"];
+		LogDebug("Clone of: " + parentLine);
+		attrs.merge(parentAttrs);
+	}
+
+	if (not attrs.exists(PLAYERS))
+		throw Error("Missing players attribute for ") << rom;
+	tempData.players = attrs[PLAYERS];
+
+	if (attrs.exists(COINS))
+		tempData.coins = attrs[COINS];
+
+	vector<string>
+		layoutIds = Utility::explode(attrs[LAYOUTS], ','),
+		buttons   = Utility::explode(attrs[BUTTONS], ',');
+
+	for (size_t pIx = 0; pIx < layoutIds.size(); ++pIx) {
+
+		if (layoutIds[pIx].empty())
+			continue;
+
+		string player = to_string(pIx + 1);
+		PlayerData& pd = tempData.playersData[player];
+		pd.player = player;
+		if (not buttons.empty())
+			pd.buttons = buttons.size() == 1 ? buttons[0] : buttons[pIx];
+
+		const string& layout = layouts.at(layoutIds[pIx]);
+		if (xml.Parse(layout.c_str(), layout.size()) != tinyxml2::XML_SUCCESS)
+			throw Error("Invalid games data file ") << layout;
+
+		for (auto element = xml.RootElement()->FirstChildElement(CONTROL); element; element = element->NextSiblingElement()) {
+			StringUMap controlAttrs = XMLHelper::processNode(element);
+			processControl(pd, controlAttrs, true);
+		}
+	}
+	LogDebug("Controller data for game " + rom + " found");
+	return tempData;
 }
 
 GameRecord parseMame(const string& rom) {
@@ -438,47 +532,50 @@ GameRecord parseMameData(const string& rom, tinyxml2::XMLElement* inputNode, boo
 	if (not element)
 		throw Error("Missing control section ") << rom;
 
-	target = compressed ? TYPE : CTYPE;
-	string ways = compressed ? WAYS : CWAYS;
+	string
+		type   = compressed ? TYPE   : CTYPE,
+		player = compressed ? PLAYER : CPLAYER;
 
 	for (; element; element = element->NextSiblingElement()) {
 
 		tempAttr = XMLHelper::processNode(element);
-		if (not tempAttr.exists(target)) continue;
+		if (not tempAttr.exists(type)) continue;
 
-		string target2 = compressed ? PLAYER : CPLAYER;
-		string player;
-		if (tempAttr.exists(target2))
-			player = tempAttr[target2];
-		else
-			player = "1";
+		string p = tempAttr.exists(player) ? tempAttr[player] : "1";
 
-		PlayerData& pd = tempData.playersData[player];
-
-		pd.player = player;
-
-		if (tempAttr[target] == "stick")
-			pd.ways.push_back("analog");
-		pd.controllers.push_back(mameController2ledspicer(tempAttr[target]));
-
-		if (tempAttr.exists(ways))
-			pd.ways.push_back(tempAttr[ways]);
-
-		target2 = compressed ? BUTTONS : CBUTTONS;
-		if (tempAttr.exists(target2))
-			pd.buttons = tempAttr[target2];
-
-		if ((tempAttr[target] == "doublejoy" or tempAttr[target] == "triplejoy") and tempAttr.exists(ways + "2")) {
-			pd.ways.push_back(tempAttr[ways + "2"]);
-			pd.controllers.push_back(JOYSTICK);
-		}
-		if (tempAttr[target] == "triplejoy" and tempAttr.exists(ways + "3")) {
-			pd.ways.push_back(tempAttr[ways + "3"]);
-			pd.controllers.push_back(JOYSTICK);
-		}
+		PlayerData& pd = tempData.playersData[p];
+		pd.player = p;
+		processControl(pd, tempAttr, compressed);
 	}
 	LogDebug("Controller data for game " + rom + " found");
 	return tempData;
+}
+
+void processControl(PlayerData& pd, StringUMap& attrs, bool compressed) {
+
+	string
+		type    = attrs[compressed ? TYPE : CTYPE],
+		ways    = compressed ? WAYS : CWAYS,
+		buttons = compressed ? BUTTONS : CBUTTONS;
+
+	if (type == "stick")
+		pd.ways.push_back("analog");
+	pd.controllers.push_back(mameController2ledspicer(type));
+
+	if (attrs.exists(ways))
+		pd.ways.push_back(attrs[ways]);
+
+	if (attrs.exists(buttons))
+		pd.buttons = attrs[buttons];
+
+	if ((type == "doublejoy" or type == "triplejoy") and attrs.exists(ways + "2")) {
+		pd.ways.push_back(attrs[ways + "2"]);
+		pd.controllers.push_back(JOYSTICK);
+	}
+	if (type == "triplejoy" and attrs.exists(ways + "3")) {
+		pd.ways.push_back(attrs[ways + "3"]);
+		pd.controllers.push_back(JOYSTICK);
+	}
 }
 
 void decorateWithColorsIni(const string& rom, GameRecord& gr) {
