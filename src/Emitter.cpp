@@ -419,6 +419,10 @@ GameRecord parseGameDataV2(const string& rom, std::ifstream& file, const string&
 
 GameRecord parseMame(const string& rom) {
 
+	// The name goes into a shell command, only MAME set names are allowed.
+	if (not std::all_of(rom.begin(), rom.end(), [](char c) { return (c >= 'a' and c <= 'z') or (c >= '0' and c <= '9') or c == '_'; }))
+		throw Error("Invalid MAME set name ") << rom;
+
 	string
 		output,
 		cmd = "mame -lx '" + rom + "'";
@@ -439,11 +443,16 @@ GameRecord parseMame(const string& rom) {
 	if (xml.Parse(output.c_str(), output.size()) != tinyxml2::XML_SUCCESS)
 		throw Error("Invalid games data file") << output;
 
-	tinyxml2::XMLElement* element = xml.RootElement()->FirstChildElement(MAME_MACHINE_NODE)->FirstChildElement(MAME_INPUT_NODE);
+	tinyxml2::XMLElement
+		* machine = xml.RootElement()->FirstChildElement(MAME_MACHINE_NODE),
+		* element = machine->FirstChildElement(MAME_INPUT_NODE);
 	if (not element)
 		throw Error("Missing input node for ") << rom;
 
-	return parseMameData(rom, element, false);
+	GameRecord tempData = parseMameData(rom, element, false);
+	if (machine->Attribute(MAME_CLONEOF))
+		tempData.parent = machine->Attribute(MAME_CLONEOF);
+	return tempData;
 }
 
 GameRecord parseControlsIni(const string& rom) {

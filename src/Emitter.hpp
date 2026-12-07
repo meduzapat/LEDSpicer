@@ -47,6 +47,7 @@
 // MAME fields.
 #define MAME_MACHINE_NODE "machine"
 #define MAME_INPUT_NODE   "input"
+#define MAME_CLONEOF      "cloneof"
 #define CCONTROL "control"
 #define CPLAYERS "players"
 #define CPLAYER  "player"
