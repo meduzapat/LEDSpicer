@@ -300,33 +300,27 @@ string getNext(int index, int total, char **argv) {
 
 GameRecord parseMameDataFile(const string& rom) {
 
+	std::ifstream file(CONTROLLERS_FILE);
+	if (not file.is_open())
+		throw Error("Failed to read " CONTROLLERS_FILE);
+
 	string
-		output,
-		cmd = "grep -w '" + rom + "' " + CONTROLLERS_FILE;
-	LogDebug("running: " + cmd);
+		line,
+		machine = "<M n=\"" + rom + "\"";
 
-	std::unique_ptr<FILE, pclose_type> pipe(popen(cmd.c_str(), "r"), pclose);
-	if (not pipe)
-		throw Error("Failed to read games data file");
+	while (std::getline(file, line)) {
+		if (line.compare(0, machine.size(), machine) != 0)
+			continue;
 
-	std::array<char, 128> buffer;
-	while (fgets(buffer.data(), buffer.size(), pipe.get()) != nullptr)
-		output += buffer.data();
+		LogDebug("Game data: " + line);
 
-	if (not output.size())
-		throw Error("Game ") << rom << " no player data found";
+		tinyxml2::XMLDocument xml;
+		if (xml.Parse(line.c_str(), line.size()) != tinyxml2::XML_SUCCESS)
+			throw Error("Invalid games data file ") << line;
 
-	LogDebug("Game data: " + output);
-
-	tinyxml2::XMLDocument xml;
-	if (xml.Parse(output.c_str(), output.size()) != tinyxml2::XML_SUCCESS)
-		throw Error("Invalid games data file") << output;
-
-	tinyxml2::XMLElement* element = xml.RootElement();
-	if (not element)
-		throw Error("Missing input node for ") << rom;
-
-	return parseMameData(rom, element, true);
+		return parseMameData(rom, xml.RootElement(), true);
+	}
+	throw Error("Game ") << rom << " no player data found";
 }
 
 GameRecord parseMame(const string& rom) {
