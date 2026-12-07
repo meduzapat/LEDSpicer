@@ -21,6 +21,7 @@
  */
 
 #include <memory>
+#include <fstream>
 
 #include "utilities/Messages.hpp"
 #include "utilities/XMLHelper.hpp"
@@ -142,6 +143,14 @@ GameRecord parseControlsIni(const string& rom);
  * @param gr
  */
 void decorateWithColorsIni(const string& rom, GameRecord& gr);
+
+/**
+ * Reads the section [name] from an ini file.
+ * @param file
+ * @param name
+ * @return the trimmed, non-empty lines of the section, empty if not found.
+ */
+vector<string> readIniSection(const string& file, const string& name);
 
 /**
  * Process the mame game data.

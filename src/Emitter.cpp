@@ -360,42 +360,17 @@ GameRecord parseMame(const string& rom) {
 
 GameRecord parseControlsIni(const string& rom) {
 
-	string cmd = "sed -n '/" + rom + "/,/\\[/p' " CONTROLINI_FILE;
-
-	LogDebug("Running: " + cmd);
-
-	std::unique_ptr<FILE, pclose_type> pipe(popen(cmd.c_str(), "r"), pclose);
-	if (not pipe)
-		throw Error("Failed to gather MAME data");
-
 	GameRecord tempData;
-	std::array<char, 128> buffer;
 	bool
-		found  = false,
 		alter  = false,
 		mirror = false;
 
 	vector<string> buttons;
 	vector<string> controls;
 
-	while (fgets(buffer.data(), buffer.size(), pipe.get()) != nullptr) {
+	for (const string& line : readIniSection(CONTROLINI_FILE, rom)) {
 
-		string tmp = buffer.data();
-
-		if (not found and tmp.find("[" + rom + "]") != string::npos) {
-			found = true;
-			continue;
-		}
-
-		if (not found)
-			continue;
-
-		Utility::trim(tmp);
-
-		if (tmp.empty())
-			break;
-
-		auto parts = Utility::explode(tmp, '=');
+		auto parts = Utility::explode(line, '=');
 		if (parts.size() != 2)
 			continue;
 
@@ -514,40 +489,15 @@ GameRecord parseMameData(const string& rom, tinyxml2::XMLElement* inputNode, boo
 
 void decorateWithColorsIni(const string& rom, GameRecord& gr) {
 
-	string cmd = "sed -n '/" + rom + "/,/\\[/p' " COLORINI_FILE;
+	for (const string& line : readIniSection(COLORINI_FILE, rom)) {
 
-	LogDebug("Reading color profile: " + cmd);
-
-	std::unique_ptr<FILE, pclose_type> pipe(popen(cmd.c_str(), "r"), pclose);
-	if (not pipe)
-		throw Error("Failed to gather color data");
-
-	std::array<char, 128> buffer;
-	bool found  = false;
-
-	while (fgets(buffer.data(), buffer.size(), pipe.get()) != nullptr) {
-
-		string tmp = buffer.data();
-		if (not found and tmp.find("[" + rom + "]") != string::npos) {
-			found = true;
-			continue;
-		}
-
-		if (not found)
-			continue;
-
-		else if (tmp.find("[") != string::npos)
-			break;
-
-		Utility::trim(tmp);
-
-		auto parts = Utility::explode(tmp, '=');
+		auto parts = Utility::explode(line, '=');
 		if (parts.size() != 2)
 			continue;
 
 		auto pair = Utility::explode(parts[0], '_');
-			if (pair.size() != 2)
-				continue;
+		if (pair.size() != 2)
+			continue;
 
 		string player = string() + pair[0].back();
 
@@ -575,8 +525,35 @@ void decorateWithColorsIni(const string& rom, GameRecord& gr) {
 		}
 		LogDebug("Found color " + parts[1] + " for button " + parts[0]);
 		pd.buttonColors.emplace(parts[0], parts[1]);
-		continue;
 	}
+}
+
+vector<string> readIniSection(const string& file, const string& name) {
+
+	std::ifstream ini(file);
+	if (not ini.is_open())
+		throw Error("Failed to read ") << file;
+
+	vector<string> lines;
+	string
+		line,
+		header = "[" + name + "]";
+
+	while (std::getline(ini, line)) {
+		Utility::trim(line);
+		if (line == header)
+			break;
+	}
+
+	while (std::getline(ini, line)) {
+		Utility::trim(line);
+		if (line.empty())
+			continue;
+		if (line.front() == '[')
+			break;
+		lines.push_back(line);
+	}
+	return lines;
 }
 
 string mameController2ledspicer(const string& controller) {
