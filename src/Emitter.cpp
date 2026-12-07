@@ -249,11 +249,10 @@ int main(int argc, char **argv) {
 					LogNotice("No player data detected");
 				}
 				else {
-					if (useColors)
-						decorateWithColorsIni(data[0], gd);
-
 					// Craft Profile mode
 					if (craftProfile) {
+						if (useColors)
+							decorateWithColorsIni(data[0], gd);
 						msg.setType(Message::Types::CraftProfile);
 						for (string& s : gd.toString())
 							msg.addData(s);
@@ -300,36 +299,134 @@ string getNext(int index, int total, char **argv) {
 
 GameRecord parseMameDataFile(const string& rom) {
 
+	std::ifstream file(CONTROLLERS_FILE);
+	if (not file.is_open())
+		throw Error("Failed to read " CONTROLLERS_FILE);
+
 	string
-		output,
-		cmd = "grep -w '" + rom + "' " + CONTROLLERS_FILE;
-	LogDebug("running: " + cmd);
+		line,
+		machine = "<M n=\"" + rom + "\"";
 
-	std::unique_ptr<FILE, pclose_type> pipe(popen(cmd.c_str(), "r"), pclose);
-	if (not pipe)
-		throw Error("Failed to read games data file");
+	std::getline(file, line);
+	if (line.compare(0, 3, "<GD") == 0)
+		return parseGameDataV2(rom, file, line);
 
-	std::array<char, 128> buffer;
-	while (fgets(buffer.data(), buffer.size(), pipe.get()) != nullptr)
-		output += buffer.data();
+	do {
+		if (line.compare(0, machine.size(), machine) != 0)
+			continue;
 
-	if (not output.size())
+		LogDebug("Game data: " + line);
+
+		tinyxml2::XMLDocument xml;
+		if (xml.Parse(line.c_str(), line.size()) != tinyxml2::XML_SUCCESS)
+			throw Error("Invalid games data file ") << line;
+
+		return parseMameData(rom, xml.RootElement(), true);
+	} while (std::getline(file, line));
+	throw Error("Game ") << rom << " no player data found";
+}
+
+GameRecord parseGameDataV2(const string& rom, std::ifstream& file, const string& header) {
+
+	if (header.compare(0, 9, "<GD v=\"2\"") != 0)
+		throw Error("Unsupported games data file version ") << header;
+
+	StringUMap layouts;
+	bool isClone = false;
+	string
+		line,
+		parentLine,
+		machine = "<M n=\"" + rom + "\"",
+		clone   = "<K n=\"" + rom + "\"";
+
+	while (std::getline(file, line)) {
+
+		if (line.compare(0, 7, "<L id=\"") == 0) {
+			layouts.emplace(line.substr(7, line.find('"', 7) - 7), line);
+			continue;
+		}
+
+		if (line.compare(0, 3, "<M ") == 0) {
+			if (line.compare(0, machine.size(), machine) == 0)
+				break;
+			parentLine = line;
+			continue;
+		}
+
+		if (line.compare(0, clone.size(), clone) == 0) {
+			isClone = true;
+			break;
+		}
+	}
+
+	if (not file)
 		throw Error("Game ") << rom << " no player data found";
 
-	LogDebug("Game data: " + output);
+	LogDebug("Game data: " + line);
 
+	GameRecord tempData;
 	tinyxml2::XMLDocument xml;
-	if (xml.Parse(output.c_str(), output.size()) != tinyxml2::XML_SUCCESS)
-		throw Error("Invalid games data file") << output;
+	if (xml.Parse(line.c_str(), line.size()) != tinyxml2::XML_SUCCESS)
+		throw Error("Invalid games data file ") << line;
 
-	tinyxml2::XMLElement* element = xml.RootElement();
-	if (not element)
-		throw Error("Missing input node for ") << rom;
+	StringUMap attrs = XMLHelper::processNode(xml.RootElement());
 
-	return parseMameData(rom, element, true);
+	// Clone: parent attributes, overridden by the clone's own.
+	if (isClone) {
+		if (xml.Parse(parentLine.c_str(), parentLine.size()) != tinyxml2::XML_SUCCESS)
+			throw Error("Invalid games data file ") << parentLine;
+		StringUMap parentAttrs = XMLHelper::processNode(xml.RootElement());
+		tempData.parent = parentAttrs["n"];
+		LogDebug("Clone of: " + parentLine);
+		attrs.merge(parentAttrs);
+	}
+
+	if (not attrs.exists(PLAYERS))
+		throw Error("Missing players attribute for ") << rom;
+	tempData.players = attrs[PLAYERS];
+
+	if (attrs.exists(COINS))
+		tempData.coins = attrs[COINS];
+
+	vector<string>
+		layoutIds = Utility::explode(attrs[LAYOUTS], ','),
+		buttons   = Utility::explode(attrs[BUTTONS], ',');
+
+	if (buttons.size() > 1 and buttons.size() != layoutIds.size())
+		throw Error("Invalid buttons list for ") << rom;
+
+	for (size_t pIx = 0; pIx < layoutIds.size(); ++pIx) {
+
+		if (layoutIds[pIx].empty())
+			continue;
+
+		string player = to_string(pIx + 1);
+		PlayerData& pd = tempData.playersData[player];
+		pd.player = player;
+		if (not buttons.empty())
+			pd.buttons = buttons.size() == 1 ? buttons[0] : buttons[pIx];
+
+		if (not layouts.exists(layoutIds[pIx]))
+			throw Error("Unknown layout ") << layoutIds[pIx] << " for " << rom;
+
+		const string& layout = layouts[layoutIds[pIx]];
+		if (xml.Parse(layout.c_str(), layout.size()) != tinyxml2::XML_SUCCESS)
+			throw Error("Invalid games data file ") << layout;
+
+		for (auto element = xml.RootElement()->FirstChildElement(CONTROL); element; element = element->NextSiblingElement()) {
+			StringUMap controlAttrs = XMLHelper::processNode(element);
+			processControl(pd, controlAttrs, true);
+		}
+	}
+	LogDebug("Controller data for game " + rom + " found");
+	return tempData;
 }
 
 GameRecord parseMame(const string& rom) {
+
+	// The name goes into a shell command, only MAME set names are allowed.
+	if (not std::all_of(rom.begin(), rom.end(), [](char c) { return (c >= 'a' and c <= 'z') or (c >= '0' and c <= '9') or c == '_'; }))
+		throw Error("Invalid MAME set name ") << rom;
 
 	string
 		output,
@@ -351,51 +448,33 @@ GameRecord parseMame(const string& rom) {
 	if (xml.Parse(output.c_str(), output.size()) != tinyxml2::XML_SUCCESS)
 		throw Error("Invalid games data file") << output;
 
-	tinyxml2::XMLElement* element = xml.RootElement()->FirstChildElement(MAME_MACHINE_NODE)->FirstChildElement(MAME_INPUT_NODE);
+	tinyxml2::XMLElement* machine = xml.RootElement()->FirstChildElement(MAME_MACHINE_NODE);
+	if (not machine)
+		throw Error("Game ") << rom << " no player data found";
+
+	tinyxml2::XMLElement* element = machine->FirstChildElement(MAME_INPUT_NODE);
 	if (not element)
 		throw Error("Missing input node for ") << rom;
 
-	return parseMameData(rom, element, false);
+	GameRecord tempData = parseMameData(rom, element, false);
+	if (machine->Attribute(MAME_CLONEOF))
+		tempData.parent = machine->Attribute(MAME_CLONEOF);
+	return tempData;
 }
 
 GameRecord parseControlsIni(const string& rom) {
 
-	string cmd = "sed -n '/" + rom + "/,/\\[/p' " CONTROLINI_FILE;
-
-	LogDebug("Running: " + cmd);
-
-	std::unique_ptr<FILE, pclose_type> pipe(popen(cmd.c_str(), "r"), pclose);
-	if (not pipe)
-		throw Error("Failed to gather MAME data");
-
 	GameRecord tempData;
-	std::array<char, 128> buffer;
 	bool
-		found  = false,
 		alter  = false,
 		mirror = false;
 
 	vector<string> buttons;
 	vector<string> controls;
 
-	while (fgets(buffer.data(), buffer.size(), pipe.get()) != nullptr) {
+	for (const string& line : readIniSection(CONTROLINI_FILE, rom)) {
 
-		string tmp = buffer.data();
-
-		if (not found and tmp.find("[" + rom + "]") != string::npos) {
-			found = true;
-			continue;
-		}
-
-		if (not found)
-			continue;
-
-		Utility::trim(tmp);
-
-		if (tmp.empty())
-			break;
-
-		auto parts = Utility::explode(tmp, '=');
+		auto parts = Utility::explode(line, '=');
 		if (parts.size() != 2)
 			continue;
 
@@ -430,6 +509,9 @@ GameRecord parseControlsIni(const string& rom) {
 
 	if (not mirror and controls.size() != ps)
 		throw Error("Game ") << rom << " with " << ps << " players, invalid mirrored value or missing players information";
+
+	if (controls.empty() or buttons.size() != controls.size())
+		throw Error("Game ") << rom << " controls and buttons information mismatch";
 
 	for (uint8_t pIx = 0 ; pIx < ps ; ++pIx) {
 		string player = to_string(pIx + 1);
@@ -469,85 +551,67 @@ GameRecord parseMameData(const string& rom, tinyxml2::XMLElement* inputNode, boo
 	if (not element)
 		throw Error("Missing control section ") << rom;
 
-	target = compressed ? TYPE : CTYPE;
-	string ways = compressed ? WAYS : CWAYS;
+	string
+		type   = compressed ? TYPE   : CTYPE,
+		player = compressed ? PLAYER : CPLAYER;
 
 	for (; element; element = element->NextSiblingElement()) {
 
 		tempAttr = XMLHelper::processNode(element);
-		if (not tempAttr.exists(target)) continue;
+		if (not tempAttr.exists(type)) continue;
 
-		string target2 = compressed ? PLAYER : CPLAYER;
-		string player;
-		if (tempAttr.exists(target2))
-			player = tempAttr[target2];
-		else
-			player = "1";
+		string p = tempAttr.exists(player) ? tempAttr[player] : "1";
 
-		PlayerData& pd = tempData.playersData[player];
-
-		pd.player = player;
-
-		if (tempAttr[target] == "stick")
-			pd.ways.push_back("analog");
-		pd.controllers.push_back(mameController2ledspicer(tempAttr[target]));
-
-		if (tempAttr.exists(ways))
-			pd.ways.push_back(tempAttr[ways]);
-
-		target2 = compressed ? BUTTONS : CBUTTONS;
-		if (tempAttr.exists(target2))
-			pd.buttons = tempAttr[target2];
-
-		if ((tempAttr[target] == "doublejoy" or tempAttr[target] == "triplejoy") and tempAttr.exists(ways + "2")) {
-			pd.ways.push_back(tempAttr[ways + "2"]);
-			pd.controllers.push_back(JOYSTICK);
-		}
-		if (tempAttr[target] == "triplejoy" and tempAttr.exists(ways + "3")) {
-			pd.ways.push_back(tempAttr[ways + "3"]);
-			pd.controllers.push_back(JOYSTICK);
-		}
+		PlayerData& pd = tempData.playersData[p];
+		pd.player = p;
+		processControl(pd, tempAttr, compressed);
 	}
 	LogDebug("Controller data for game " + rom + " found");
 	return tempData;
 }
 
+void processControl(PlayerData& pd, StringUMap& attrs, bool compressed) {
+
+	string
+		type    = attrs[compressed ? TYPE : CTYPE],
+		ways    = compressed ? WAYS : CWAYS,
+		buttons = compressed ? BUTTONS : CBUTTONS;
+
+	if (type == "stick")
+		pd.ways.push_back("analog");
+	pd.controllers.push_back(mameController2ledspicer(type));
+
+	if (attrs.exists(ways))
+		pd.ways.push_back(attrs[ways]);
+
+	if (attrs.exists(buttons))
+		pd.buttons = attrs[buttons];
+
+	if ((type == "doublejoy" or type == "triplejoy") and attrs.exists(ways + "2")) {
+		pd.ways.push_back(attrs[ways + "2"]);
+		pd.controllers.push_back(JOYSTICK);
+	}
+	if (type == "triplejoy" and attrs.exists(ways + "3")) {
+		pd.ways.push_back(attrs[ways + "3"]);
+		pd.controllers.push_back(JOYSTICK);
+	}
+}
+
 void decorateWithColorsIni(const string& rom, GameRecord& gr) {
 
-	string cmd = "sed -n '/" + rom + "/,/\\[/p' " COLORINI_FILE;
+	vector<string> lines = readIniSection(COLORINI_FILE, rom);
+	if (lines.empty() and not gr.parent.empty())
+		lines = readIniSection(COLORINI_FILE, gr.parent);
 
-	LogDebug("Reading color profile: " + cmd);
+	for (const string& line : lines) {
 
-	std::unique_ptr<FILE, pclose_type> pipe(popen(cmd.c_str(), "r"), pclose);
-	if (not pipe)
-		throw Error("Failed to gather color data");
-
-	std::array<char, 128> buffer;
-	bool found  = false;
-
-	while (fgets(buffer.data(), buffer.size(), pipe.get()) != nullptr) {
-
-		string tmp = buffer.data();
-		if (not found and tmp.find("[" + rom + "]") != string::npos) {
-			found = true;
-			continue;
-		}
-
-		if (not found)
-			continue;
-
-		else if (tmp.find("[") != string::npos)
-			break;
-
-		Utility::trim(tmp);
-
-		auto parts = Utility::explode(tmp, '=');
+		auto parts = Utility::explode(line, '=');
 		if (parts.size() != 2)
 			continue;
 
 		auto pair = Utility::explode(parts[0], '_');
-			if (pair.size() != 2)
-				continue;
+		if (pair.size() != 2 or pair[0].empty())
+			continue;
 
 		string player = string() + pair[0].back();
 
@@ -575,8 +639,35 @@ void decorateWithColorsIni(const string& rom, GameRecord& gr) {
 		}
 		LogDebug("Found color " + parts[1] + " for button " + parts[0]);
 		pd.buttonColors.emplace(parts[0], parts[1]);
-		continue;
 	}
+}
+
+vector<string> readIniSection(const string& file, const string& name) {
+
+	std::ifstream ini(file);
+	if (not ini.is_open())
+		throw Error("Failed to read ") << file;
+
+	vector<string> lines;
+	string
+		line,
+		header = "[" + name + "]";
+
+	while (std::getline(ini, line)) {
+		Utility::trim(line);
+		if (line == header)
+			break;
+	}
+
+	while (std::getline(ini, line)) {
+		Utility::trim(line);
+		if (line.empty())
+			continue;
+		if (line.front() == '[')
+			break;
+		lines.push_back(line);
+	}
+	return lines;
 }
 
 string mameController2ledspicer(const string& controller) {
@@ -702,6 +793,9 @@ string PlayerData::toString() {
 
 	// Process controllers.
 	for (uint8_t c = 0; c < controllers.size(); ++c) {
+		// Button only players have an empty controller.
+		if (controllers[c].empty())
+			continue;
 		uint8_t cIx = 1;
 		string con("P" + player + "_" + controllers[c]);
 		while (true) {
