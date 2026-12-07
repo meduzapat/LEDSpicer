@@ -511,6 +511,9 @@ GameRecord parseControlsIni(const string& rom) {
 	if (not mirror and controls.size() != ps)
 		throw Error("Game ") << rom << " with " << ps << " players, invalid mirrored value or missing players information";
 
+	if (controls.empty() or buttons.size() != controls.size())
+		throw Error("Game ") << rom << " controls and buttons information mismatch";
+
 	for (uint8_t pIx = 0 ; pIx < ps ; ++pIx) {
 		string player = to_string(pIx + 1);
 		PlayerData& pd = tempData.playersData[player];
@@ -608,7 +611,7 @@ void decorateWithColorsIni(const string& rom, GameRecord& gr) {
 			continue;
 
 		auto pair = Utility::explode(parts[0], '_');
-		if (pair.size() != 2)
+		if (pair.size() != 2 or pair[0].empty())
 			continue;
 
 		string player = string() + pair[0].back();
@@ -791,6 +794,9 @@ string PlayerData::toString() {
 
 	// Process controllers.
 	for (uint8_t c = 0; c < controllers.size(); ++c) {
+		// Button only players have an empty controller.
+		if (controllers[c].empty())
+			continue;
 		uint8_t cIx = 1;
 		string con("P" + player + "_" + controllers[c]);
 		while (true) {
