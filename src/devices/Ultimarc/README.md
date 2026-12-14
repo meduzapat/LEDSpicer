@@ -17,7 +17,7 @@ USB vendor ID `0xD209` for every board below. Verified against [PacDriveSDK](htt
 | USB Button | `1200` | 1 | not implemented |
 | Trackball / Spinner | `15a1` | 1 | not implemented, input only, no LEDs |
 
-The SDK accepts `1401`-`1408` for PacLed64, but an SDK accept range is not a board count: the Ultimate block is 4 codes for 2 boards. `PAC_LED64_MAX_BOARDS` is 4 here and no second source was found. Settle it by setting board ID 5 in the Ultimarc tool and checking whether it enumerates as `d209:1405`.
+The SDK accepts `1401`-`1408` for PacLed64, but an SDK accept range is not a board count: the Ultimate block is 4 codes for 2 boards. Ultimarc's LED protocol sheet only lets the board number be set to 1-4 (command `0xFE 0xF0`-`0xF3`), so `PAC_LED64_MAX_BOARDS` is 4.
 
 ## Transport
 
@@ -80,10 +80,8 @@ Message is `{command, value}`. Commands:
 | `0x40` | flash speed (PacLed64 only) |
 | `0x80` | all LEDs, value is the intensity |
 | `0x89` | random states |
-| `0xC0` | fade rate, value is the rate |
+| `0xC0` | fade rate, value in tens of milliseconds |
 | `0xFE` | start of a full stream, followed by 32 (PacLed64) or 30 (NanoLed) pairs |
-
-`group | 0x80` addresses a group of 8 outputs, with the group number shifted by 8 above group 8 (`(group > 8 ? group + 8 : group) | 0x80`). Not used here.
 
 Both constructors pass interface 0 and `FF00SharedCode::afterConnect()` is empty, so the interface stays 0 rather than the 1 the headers define. **Interface 0 is correct and the constant is wrong.** A PacLed64 `lsusb -v` shows `bNumInterfaces 1`, a single HID interface numbered 0, one IN endpoint at `0x81`, and a report descriptor of 35 bytes. There is no interface 1 to claim. `PAC_LED64_INTERFACE` and `NANO_LED_INTERFACE` are dead constants.
 
