@@ -34,14 +34,18 @@
 
 // dataSource fields.
 #define CONTROLLERS_FILE PROJECT_DATA_DIR "gameData.xml"
-#define CONTROL "C"
-#define PLAYERS "ps"
-#define PLAYER  "p"
-#define TYPE    "t"
-#define BUTTONS "b"
-#define WAYS    "w"
-#define COINS   "cs"
-#define LAYOUTS "c"
+#define CONTROL   "C"
+#define PLAYERS   "ps"
+#define PLAYER    "p"
+#define TYPE      "t"
+#define BUTTONS   "b"
+#define WAYS      "w"
+#define COINS     "cs"
+#define LAYOUTS   "c"
+#define PLAY_MODE "pm"
+
+// Play mode where every player takes turns on player 1's controls.
+#define PLAY_MODE_SHARED "shared"
 
 // MAME fields.
 #define MAME_MACHINE_NODE "machine"
@@ -87,9 +91,10 @@ struct PlayerData {
 	StringUMap buttonColors;
 
 	/**
+	 * @param fallbackColors colors by element name without the player prefix, used when this player has none.
 	 * @return The data-set as a string.
 	 */
-	string toString();
+	string toString(const StringUMap& fallbackColors);
 
 	/**
 	 * @return the rotate code for this player
@@ -103,6 +108,9 @@ struct GameRecord {
 		players = "0",
 		coins   = "0",
 		parent  = "";
+
+	/// Players take turns on player 1's controls.
+	bool shared = false;
 
 	unordered_map<string, PlayerData> playersData;
 

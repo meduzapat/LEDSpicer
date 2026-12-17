@@ -388,6 +388,8 @@ GameRecord parseGameDataV2(const string& rom, std::ifstream& file, const string&
 	if (attrs.exists(COINS))
 		tempData.coins = attrs[COINS];
 
+	tempData.shared = attrs[PLAY_MODE] == PLAY_MODE_SHARED;
+
 	vector<string>
 		layoutIds = Utility::explode(attrs[LAYOUTS], ','),
 		buttons   = Utility::explode(attrs[BUTTONS], ',');
@@ -396,6 +398,10 @@ GameRecord parseGameDataV2(const string& rom, std::ifstream& file, const string&
 		throw Error("Invalid buttons list for ") << rom;
 
 	for (size_t pIx = 0; pIx < layoutIds.size(); ++pIx) {
+
+		// Shared: every player uses player 1's controls.
+		if (tempData.shared and pIx)
+			break;
 
 		if (layoutIds[pIx].empty())
 			continue;
@@ -465,9 +471,7 @@ GameRecord parseMame(const string& rom) {
 GameRecord parseControlsIni(const string& rom) {
 
 	GameRecord tempData;
-	bool
-		alter  = false,
-		mirror = false;
+	bool mirror = false;
 
 	vector<string> buttons;
 	vector<string> controls;
@@ -483,8 +487,9 @@ GameRecord parseControlsIni(const string& rom) {
 			continue;
 		}
 
+		// Alternating games take turns on player 1's controls.
 		if (parts[0] == "alternating") {
-			alter = parts[1] == "1";
+			tempData.shared = parts[1] == "1";
 			continue;
 		}
 
@@ -507,13 +512,13 @@ GameRecord parseControlsIni(const string& rom) {
 	if (not ps)
 		throw Error("Game ") << rom << " no player data found";
 
-	if (not mirror and controls.size() != ps)
+	if (not mirror and not tempData.shared and controls.size() != ps)
 		throw Error("Game ") << rom << " with " << ps << " players, invalid mirrored value or missing players information";
 
 	if (controls.empty() or buttons.size() != controls.size())
 		throw Error("Game ") << rom << " controls and buttons information mismatch";
 
-	for (uint8_t pIx = 0 ; pIx < ps ; ++pIx) {
+	for (uint8_t pIx = 0 ; pIx < (tempData.shared ? 1 : ps) ; ++pIx) {
 		string player = to_string(pIx + 1);
 		PlayerData& pd = tempData.playersData[player];
 		pd.player  = player;
@@ -526,7 +531,7 @@ GameRecord parseControlsIni(const string& rom) {
 			pd.buttons = buttons[pIx];
 		}
 	}
-	tempData.coins = alter ? "1" : tempData.players;
+	tempData.coins = tempData.shared ? "1" : tempData.players;
 	LogDebug("Controller data for game " + rom + " found");
 	return tempData;
 }
@@ -614,6 +619,10 @@ void decorateWithColorsIni(const string& rom, GameRecord& gr) {
 			continue;
 
 		string player = string() + pair[0].back();
+
+		// Shared games have no controls or buttons beyond player 1's.
+		if (gr.shared and player != "1" and pair[1] != "COIN" and pair[1] != "START")
+			continue;
 
 		PlayerData& pd = gr.playersData[player];
 		if (pd.player.empty())
@@ -761,13 +770,29 @@ void controlIniController2ledspicer(const string& controller, PlayerData& pd) {
 vector<string> GameRecord::toString() {
 
 	vector<string> result;
+	uint8_t ps = Utility::parseNumber(players, "");
+
+	// Colors by element without the player prefix, the lowest player that has one wins.
+	StringUMap fallbackColors;
+	for (uint8_t c = 1; c <= ps; ++c) {
+		auto playerData = playersData.find(to_string(c));
+		if (playerData == playersData.end())
+			continue;
+		const PlayerData& donor = playerData->second;
+		for (auto& color : donor.controlColors)
+			fallbackColors.emplace(color.first.substr(donor.player.size() + 2), color.second);
+		for (auto& color : donor.buttonColors)
+			fallbackColors.emplace(color.first.substr(donor.player.size() + 2), color.second);
+	}
+
 	string pd;
 	for (auto& playerData : playersData)
-		pd += playerData.second.toString();
+		pd += playerData.second.toString(fallbackColors);
 	result.push_back(pd.substr(0, pd.size()-1));
 	pd.clear();
 
-	for (uint8_t c = 1; c <= Utility::parseNumber(players, ""); ++c)
+	// Shared: only player 1 has controls, so only its animations and inputs load.
+	for (uint8_t c = 1; c <= (shared ? 1 : ps); ++c)
 		pd += "PLAYER" + to_string(c) + FIELD_SEPARATOR;
 
 	result.push_back(pd + (coins.empty() ? "" : coins + "_COINS") + FIELD_SEPARATOR + players + "_PLAYERS");
@@ -787,7 +812,7 @@ void GameRecord::rotate(const string& extraParameters) {
 		LogWarning("Failed to execute " + command);
 }
 
-string PlayerData::toString() {
+string PlayerData::toString(const StringUMap& fallbackColors) {
 
 	string p;
 
@@ -807,8 +832,12 @@ string PlayerData::toString() {
 		}
 		con += to_string(cIx);
 
+		const string element(con.substr(player.size() + 2));
 		if (controlColors.exists(con)) {
 			p += con + GROUP_SEPARATOR + controlColors[con] + FIELD_SEPARATOR;
+		}
+		else if (fallbackColors.exists(element)) {
+			p += con + GROUP_SEPARATOR + fallbackColors.at(element) + FIELD_SEPARATOR;
 		}
 		else if (not ignoreMissingColors) {
 			p += con + FIELD_SEPARATOR;
@@ -827,9 +856,13 @@ string PlayerData::toString() {
 	}
 	catch (...) {}
 	for (uint8_t c = 0; c < bTo; ++c) {
-		string but = "P" + player + "_BUTTON" + to_string(c + 1);
+		const string element("BUTTON" + to_string(c + 1));
+		string but = "P" + player + "_" + element;
 		if (buttonColors.exists(but)) {
 			p += but + GROUP_SEPARATOR + buttonColors[but] + FIELD_SEPARATOR;
+		}
+		else if (fallbackColors.exists(element)) {
+			p += but + GROUP_SEPARATOR + fallbackColors.at(element) + FIELD_SEPARATOR;
 		}
 		else if (not ignoreMissingColors) {
 			p += but + FIELD_SEPARATOR;
