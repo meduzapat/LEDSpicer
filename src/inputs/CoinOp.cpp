@@ -44,6 +44,7 @@ void CoinOp::drawConfig() const {
 		"Start: " << mode2str(startMode) << endl <<
 		"Coin: "  << mode2str(coinMode)  << endl;
 	Speed::drawConfig();
+	if (itemsUMap.empty()) cout << "Elements and Groups mapping: Automatic";
 	Input::drawConfig();
 }
 
