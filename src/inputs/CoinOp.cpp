@@ -27,6 +27,10 @@ using namespace LEDSpicer::Inputs;
 
 CoinOp::CoinOp(StringUMap& parameters, ItemPtrUMap& inputMaps) :
 	Input(parameters, inputMaps),
+	Speed(parameters.exists("speed") ? parameters["speed"] : "Normal"),
+	frames(static_cast<uint8_t>(speed) * 3),
+	startMode(str2mode(parameters.exists("start") ? parameters["start"] : "Blink")),
+	coinMode(str2mode(parameters.exists("coin") ? parameters["coin"] : "Off")),
 	port(parameters.exists("port") ? parameters["port"] : COINOP_PORT) {}
 
 CoinOp::~CoinOp() {
@@ -35,8 +39,11 @@ CoinOp::~CoinOp() {
 
 void CoinOp::drawConfig() const {
 	cout <<
-		"CoinOp"         << endl <<
-		"Port: " << port << endl;
+		"CoinOp" << endl <<
+		"Port: "  << port                << endl <<
+		"Start: " << mode2str(startMode) << endl <<
+		"Coin: "  << mode2str(coinMode)  << endl;
+	Speed::drawConfig();
 	Input::drawConfig();
 }
 
@@ -46,6 +53,11 @@ void CoinOp::process() {
 		connect();
 		return;
 	}
+	readMessages();
+	updateLights();
+}
+
+void CoinOp::readMessages() {
 
 	string buffer;
 	if (not socks.receive(buffer)) {
@@ -98,6 +110,8 @@ void CoinOp::disconnect() {
 }
 
 void CoinOp::clearGame() {
+	for (const auto& light : lights) controlledItems.erase(light.first);
+	lights.clear();
 	players.clear();
 	coinSlots.clear();
 	sharedCoin = false;
@@ -160,6 +174,10 @@ void CoinOp::processHeader(const vector<string>& entries) {
 			getPlayer(number).triggers.push_back(trigger);
 		}
 	}
+
+	for (const Player& player : players)
+		for (const string& trigger : player.triggers) addLight(trigger);
+	for (const CoinSlot& slot : coinSlots) addLight(slot.trigger);
 }
 
 void CoinOp::processCredits(const vector<string>& credits) {
@@ -212,6 +230,59 @@ void CoinOp::processStart(const string& player) {
 		getPlayer(c).canStart = false;
 }
 
+void CoinOp::addLight(const string& trigger) {
+	if (not itemsUMap.exists(trigger)) {
+		if (not Element::allElements.exists(trigger)) {
+			LogInfo("No map or element for " + trigger);
+			return;
+		}
+		auto element {Element::allElements[trigger]};
+		itemsUMap.emplace(trigger, new Element::Item(element, &element->getDefaultColor(), Color::Filters::Normal));
+	}
+	lights.emplace(trigger, itemsUMap[trigger]);
+}
+
+void CoinOp::updateLights() {
+
+	if (frames == cframe) {
+		cframe = 0;
+		on     = not on;
+	}
+	else {
+		++cframe;
+	}
+
+	const bool freePlay {not players.empty() and not players.front().price};
+
+	for (const Player& player : players)
+		for (const string& trigger : player.triggers) {
+			// Free play never ends, only the start lamps are lit, not the inputs used to play.
+			if (freePlay)
+				updateLight(trigger, trigger.find("_START") == string::npos ? Modes::Off : Modes::On, true);
+			else
+				updateLight(trigger, player.canStart ? startMode : Modes::Off);
+		}
+
+	for (const CoinSlot& slot : coinSlots)
+		updateLight(slot.trigger, freePlay ? Modes::Off : (isPaid(slot) ? coinMode : Modes::Blink));
+}
+
+void CoinOp::updateLight(const string& trigger, Modes mode, bool steady) {
+	if (not lights.exists(trigger)) return;
+	Light& light {lights.at(trigger)};
+	light.contrast = on and not steady;
+	if (mode == Modes::On or (mode == Modes::Blink and on))
+		controlledItems.emplace(trigger, &light);
+	else
+		controlledItems.erase(trigger);
+}
+
+bool CoinOp::isPaid(const CoinSlot& slot) const {
+	for (size_t c = 0; c < players.size(); ++c)
+		if (players[c].canStart and (not slot.player or slot.player == c + 1)) return true;
+	return false;
+}
+
 CoinOp::Player& CoinOp::getPlayer(int number) {
 	if (number < 1 or number > static_cast<int>(players.size())) throw Error("Unknown player");
 	return players[number - 1];
@@ -222,4 +293,40 @@ string CoinOp::input2trigger(const string& input) {
 		if (input.compare(0, name.size(), name) == 0)
 			return "P" + input.substr(name.size()) + "_" + name;
 	return input;
+}
+
+CoinOp::Modes CoinOp::str2mode(const string& mode) {
+	if (mode == "Off")   return Modes::Off;
+	if (mode == "On")    return Modes::On;
+	if (mode == "Blink") return Modes::Blink;
+	throw Error("Invalid mode ") << mode;
+}
+
+string CoinOp::mode2str(Modes mode) {
+	switch (mode) {
+	case Modes::Off:
+		return "Off";
+	case Modes::On:
+		return "On";
+	case Modes::Blink:
+		return "Blink";
+	}
+	return "";
+}
+
+CoinOp::Light::Light(Items* item) : Items(*item), item(item) {
+	if (auto group = dynamic_cast<Group::Item*>(item))
+		elements = group->group->getElements();
+	else
+		elements.push_back(static_cast<Element::Item*>(item)->element);
+}
+
+void CoinOp::Light::process(uint8_t percent, Color::Filters* filterOverride) const {
+	for (Element* element : elements) {
+		const Color before {element->getColor()};
+		element->setColor(*color, filterOverride ? *filterOverride : filter, percent);
+		// Comparing the result covers brightness, filters and single color LEDs.
+		if (contrast and before != Color::Off and before.isClose(element->getColor()))
+			element->setColor(Color::Off);
+	}
 }

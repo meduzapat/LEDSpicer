@@ -42,6 +42,7 @@
 #include "inputs/Blinker.hpp"
 #include "inputs/Network.hpp"
 #include "inputs/Mame.hpp"
+#include "inputs/CoinOp.hpp"
 
 #include "devices/transitions/FadeOutIn.hpp"
 #include "devices/transitions/CrossFade.hpp"

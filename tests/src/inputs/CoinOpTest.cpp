@@ -36,12 +36,13 @@ public:
 
 	TestCoinOp() : CoinOp(noParameters, noMaps) {}
 
-	TestCoinOp(StringUMap& parameters) : CoinOp(parameters, noMaps) {}
+	TestCoinOp(StringUMap& parameters, ItemPtrUMap& maps = noMaps) : CoinOp(parameters, maps) {}
 
 	using CoinOp::processLine;
 	using CoinOp::players;
 	using CoinOp::coinSlots;
 	using CoinOp::socks;
+	using CoinOp::updateLights;
 
 	/// Sends a line and returns who can start, one digit per player.
 	string feed(const string& line) {
@@ -184,6 +185,230 @@ TEST(CoinOpTest, InvalidValues) {
 	}
 	EXPECT_THROW(coinOp.processLine("rom game begin=START1:0"), Error);
 	EXPECT_THROW(coinOp.processLine("rom game begin=START1"),   Error);
+}
+
+/// Panel with RGB elements, painted as a profile does: profile color first, inputs last.
+class CoinOpLightsTest : public ::testing::Test {
+
+protected:
+
+	const Color
+		red    = Color(255, 0, 0),
+		blue   = Color(0, 0, 255),
+		green  = Color(0, 255, 0),
+		yellow = Color(255, 255, 0);
+
+	unordered_map<string, std::array<uint8_t, 3>> leds;
+
+	unordered_map<string, Element> elements;
+
+	/// Color set by the profile, elements not listed are off.
+	unordered_map<string, Color> profile;
+
+	/// VeryFast changes the blink phase on every frame.
+	StringUMap parameters {{"speed", "VeryFast"}};
+
+	void SetUp() override {
+		Element::allElements.clear();
+		for (const string name : {"P1_COIN", "P2_COIN", "P1_START", "P2_START"}) addElement(name, red);
+		for (const string name : {"P1_BUTTON1", "P2_BUTTON1"}) addElement(name, green);
+	}
+
+	void TearDown() override {
+		EXPECT_TRUE(Input::getControlledInputs().empty());
+		Element::allElements.clear();
+	}
+
+	void addElement(const string& name, const Color& color, uint8_t brightness = 0) {
+		auto& led {leds[name]};
+		elements.emplace(name, Element(name, &led[0], &led[1], &led[2], color, brightness));
+		Element::allElements[name] = &elements.at(name);
+	}
+
+	void frame(TestCoinOp& coinOp) {
+		coinOp.updateLights();
+		for (auto& element : elements)
+			element.second.setColor(profile.exists(element.first) ? profile.at(element.first) : Color::Off);
+		for (auto& item : Input::getControlledInputs()) item.second->process(50, nullptr);
+	}
+
+	/// Two consecutive phases of an element, darkest first.
+	string look(TestCoinOp& coinOp, const string& name) {
+		frame(coinOp);
+		string first {elements.at(name).getColor().getHex()};
+		frame(coinOp);
+		string second {elements.at(name).getColor().getHex()};
+		return first < second ? first + " " + second : second + " " + first;
+	}
+};
+
+#define DARK        "#000000 #000000"
+#define RED         "#FF0000 #FF0000"
+#define GREEN       "#00FF00 #00FF00"
+#define BLUE        "#0000FF #0000FF"
+#define DARK_RED    "#000000 #FF0000"
+#define DARK_GREEN  "#000000 #00FF00"
+#define BLUE_RED    "#0000FF #FF0000"
+
+TEST_F(CoinOpLightsTest, MortalKombat) {
+	TestCoinOp coinOp(parameters);
+	coinOp.feed("rom mk begin=START1:1,START2:2 coin=COIN1:0,COIN2:0 price=2,2");
+	for (const string line : {"credits 0", "credits 1"}) {
+		coinOp.feed(line);
+		EXPECT_EQ(look(coinOp, "P1_COIN"),  DARK_RED);
+		EXPECT_EQ(look(coinOp, "P2_COIN"),  DARK_RED);
+		EXPECT_EQ(look(coinOp, "P1_START"), DARK);
+	}
+	coinOp.feed("credits 2");
+	EXPECT_EQ(look(coinOp, "P1_COIN"),  DARK);
+	EXPECT_EQ(look(coinOp, "P2_COIN"),  DARK);
+	EXPECT_EQ(look(coinOp, "P1_START"), DARK_RED);
+	EXPECT_EQ(look(coinOp, "P2_START"), DARK_RED);
+	coinOp.feed("credits 0");
+	coinOp.feed("started 1");
+	EXPECT_EQ(look(coinOp, "P1_COIN"),  DARK_RED);
+	EXPECT_EQ(look(coinOp, "P1_START"), DARK);
+	EXPECT_EQ(look(coinOp, "P2_START"), DARK);
+}
+
+// Buttons start the game, players 3 and 4 are not in the panel.
+TEST_F(CoinOpLightsTest, TeenageMutantNinjaTurtles) {
+	profile.emplace("P1_BUTTON1", green);
+	profile.emplace("P2_BUTTON1", green);
+	TestCoinOp coinOp(parameters);
+	coinOp.feed(
+		"rom tmnt begin=P1_BUTTON1:1,P1_BUTTON2:1,P2_BUTTON1:2,P2_BUTTON2:2,P3_BUTTON1:3,P4_BUTTON1:4"
+		" coin=COIN1:1,COIN2:2,COIN3:3,COIN4:4 price=1,1,1,1"
+	);
+	coinOp.feed("credits 2,0,0,0");
+	EXPECT_EQ(look(coinOp, "P1_COIN"),    DARK);
+	EXPECT_EQ(look(coinOp, "P1_BUTTON1"), DARK_GREEN);
+	EXPECT_EQ(look(coinOp, "P2_COIN"),    DARK_RED);
+	EXPECT_EQ(look(coinOp, "P2_BUTTON1"), GREEN);
+	coinOp.feed("credits 1,0,0,0");
+	coinOp.feed("started 1");
+	EXPECT_EQ(look(coinOp, "P1_COIN"),    DARK_RED);
+	EXPECT_EQ(look(coinOp, "P1_BUTTON1"), GREEN);
+}
+
+TEST_F(CoinOpLightsTest, CoinStarts) {
+	TestCoinOp coinOp(parameters);
+	coinOp.feed("rom seawolf begin=coin coin=COIN1:0");
+	for (const string line : {"credits 0", "started 1", "credits 1"}) {
+		coinOp.feed(line);
+		EXPECT_EQ(look(coinOp, "P1_COIN"),  DARK_RED);
+		EXPECT_EQ(look(coinOp, "P1_START"), DARK);
+	}
+}
+
+TEST_F(CoinOpLightsTest, FreePlay) {
+	profile.emplace("P1_START",   red);
+	profile.emplace("P1_BUTTON1", blue);
+	TestCoinOp coinOp(parameters);
+	coinOp.feed("rom game begin=START1:1,P1_BUTTON1:1,START2:2 coin=COIN1:0 price=0,0");
+	EXPECT_EQ(look(coinOp, "P1_START"),   RED);
+	EXPECT_EQ(look(coinOp, "P2_START"),   RED);
+	EXPECT_EQ(look(coinOp, "P1_BUTTON1"), BLUE);
+	EXPECT_EQ(look(coinOp, "P1_COIN"),    DARK);
+}
+
+// Blinks over the profile color, with black when it is the same.
+TEST_F(CoinOpLightsTest, ProfileColors) {
+	profile.emplace("P1_COIN", blue);
+	profile.emplace("P2_COIN", Color(240, 16, 16));
+	TestCoinOp coinOp(parameters);
+	coinOp.feed("rom game begin=START1:1 coin=COIN1:0,COIN2:0 price=1");
+	EXPECT_EQ(look(coinOp, "P1_COIN"), BLUE_RED);
+	EXPECT_EQ(look(coinOp, "P2_COIN"), "#000000 #F01010");
+	// Back to the profile.
+	coinOp.feed("credits 1");
+	EXPECT_EQ(look(coinOp, "P1_COIN"), BLUE);
+}
+
+TEST_F(CoinOpLightsTest, Settings) {
+	profile.emplace("P2_START", red);
+	profile.emplace("P2_COIN",  red);
+	parameters.emplace("start", "On");
+	parameters.emplace("coin",  "On");
+	TestCoinOp coinOp(parameters);
+	coinOp.feed("rom game begin=START1:1,START2:2 coin=COIN1:0,COIN2:0 price=1,1");
+	EXPECT_EQ(look(coinOp, "P1_COIN"), DARK_RED);
+	coinOp.feed("credits 1");
+	EXPECT_EQ(look(coinOp, "P1_START"), RED);
+	EXPECT_EQ(look(coinOp, "P1_COIN"),  RED);
+	// On blinks when the profile hides it.
+	EXPECT_EQ(look(coinOp, "P2_START"), DARK_RED);
+	EXPECT_EQ(look(coinOp, "P2_COIN"),  DARK_RED);
+
+	parameters["coin"] = "Blink";
+	TestCoinOp blinking(parameters);
+	blinking.feed("rom game begin=START1:1 coin=COIN1:0 price=1");
+	blinking.feed("credits 1");
+	EXPECT_EQ(look(blinking, "P1_COIN"), DARK_RED);
+
+	parameters["coin"] = "Sometimes";
+	EXPECT_THROW(TestCoinOp invalid(parameters), Error);
+}
+
+// A dim element is lit even if its color is close to off.
+TEST_F(CoinOpLightsTest, Brightness) {
+	elements.erase("P1_COIN");
+	addElement("P1_COIN", red, 10);
+	TestCoinOp coinOp(parameters);
+	coinOp.feed("rom seawolf begin=coin coin=COIN1:0");
+	EXPECT_EQ(look(coinOp, "P1_COIN"), "#000000 #190000");
+	// The profile shows the same dim color.
+	profile.emplace("P1_COIN", red);
+	EXPECT_EQ(look(coinOp, "P1_COIN"), "#000000 #190000");
+}
+
+TEST_F(CoinOpLightsTest, Speed) {
+	parameters["speed"] = "Fast";
+	TestCoinOp coinOp(parameters);
+	coinOp.feed("rom seawolf begin=coin coin=COIN1:0");
+	string phases;
+	for (int c = 0; c < 12; ++c) {
+		frame(coinOp);
+		phases += elements.at("P1_COIN").getColor() == red ? '1' : '0';
+	}
+	EXPECT_EQ(phases, "000111100001");
+}
+
+// Maps win over the element with the trigger's name, a group checks the color of each element.
+TEST_F(CoinOpLightsTest, Maps) {
+	profile.emplace("P2_BUTTON1", yellow);
+	Group group("Buttons", yellow);
+	group.linkElement(&elements.at("P1_BUTTON1"));
+	group.linkElement(&elements.at("P2_BUTTON1"));
+	ItemPtrUMap maps {
+		{"P1_COIN",  new Group::Item(&group, &group.getDefaultColor(), Color::Filters::Normal)},
+		{"P1_START", new Element::Item(&elements.at("P2_START"), &blue, Color::Filters::Normal)}
+	};
+	TestCoinOp coinOp(parameters, maps);
+	coinOp.feed("rom game begin=START1:1 coin=COIN1:0 price=1");
+	EXPECT_EQ(look(coinOp, "P1_COIN"),    DARK);
+	EXPECT_EQ(look(coinOp, "P1_BUTTON1"), "#000000 #FFFF00");
+	EXPECT_EQ(look(coinOp, "P2_BUTTON1"), "#000000 #FFFF00");
+	coinOp.feed("credits 1");
+	EXPECT_EQ(look(coinOp, "P2_BUTTON1"), "#FFFF00 #FFFF00");
+	EXPECT_EQ(look(coinOp, "P1_START"),   DARK);
+	EXPECT_EQ(look(coinOp, "P2_START"),   "#000000 #0000FF");
+}
+
+TEST_F(CoinOpLightsTest, NextGameAndReset) {
+	TestCoinOp coinOp(parameters);
+	coinOp.feed("rom game begin=START1:1 coin=COIN1:0 price=1");
+	coinOp.feed("credits 1");
+	EXPECT_EQ(look(coinOp, "P1_START"), DARK_RED);
+	// The profile drops the controlled items when it resets.
+	Input::clearControlledInputs();
+	EXPECT_EQ(look(coinOp, "P1_START"), DARK_RED);
+	coinOp.feed("rom seawolf begin=coin coin=COIN2:0");
+	EXPECT_EQ(look(coinOp, "P1_START"), DARK);
+	EXPECT_EQ(look(coinOp, "P1_COIN"),  DARK);
+	EXPECT_EQ(look(coinOp, "P2_COIN"),  DARK_RED);
+	coinOp.deactivate();
+	EXPECT_EQ(look(coinOp, "P2_COIN"),  DARK);
 }
 
 /// The plugin side: one client at a time.

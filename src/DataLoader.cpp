@@ -737,6 +737,9 @@ Input* DataLoader::createInput(StringUMap& inputData, ItemPtrUMap& inputMaps) {
 	if (inputName == "Mame")
 		return new Mame(inputData, inputMaps);
 
+	if (inputName == "CoinOp")
+		return new CoinOp(inputData, inputMaps);
+
 	throw Utilities::Error(inputName) << " is not a valid input";
 }
 

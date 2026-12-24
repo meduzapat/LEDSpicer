@@ -23,6 +23,7 @@
 
 #include "Input.hpp"
 #include "utilities/Socks.hpp"
+#include "utilities/Speed.hpp"
 
 #pragma once
 
@@ -40,11 +41,14 @@ using LEDSpicer::Utilities::Socks;
  *
  * Connects to the LEDSpicer MAME CoinOp plugin and follows the running game's coins, credits and starts.
  * The messages are defined in the plugin's PROTOCOL.md.
+ * Triggers without a map use the element with the trigger's name, if any.
  * The plugin writes to its client until it hears bye: closing without it terminates MAME.
  */
-class CoinOp: public Input {
+class CoinOp: public Input, public Speed {
 
 public:
+
+	enum class Modes : uint8_t {Off, On, Blink};
 
 	CoinOp(StringUMap& parameters, ItemPtrUMap& inputMaps);
 
@@ -81,7 +85,39 @@ protected:
 		uint8_t player = 0;
 	};
 
+	/// Paints a map so it can be seen over the profile.
+	struct Light : public Items {
+
+		Items* const item;
+
+		vector<Element*> elements;
+
+		/// True to paint black the elements that already show the color.
+		bool contrast = false;
+
+		Light(Items* item);
+
+		string getName() const override {
+			return item->getName();
+		}
+
+		void process(uint8_t percent, Color::Filters* filterOverride) const override;
+	};
+
 	Socks socks;
+
+	uint8_t
+		frames,
+		cframe = 0;
+
+	/// Blink phase, shared by all the lights.
+	bool on = false;
+
+	Modes
+		/// Start lights when the player can start.
+		startMode,
+		/// Coin lights when a start they pay for is lit.
+		coinMode;
 
 	string
 		port,
@@ -94,6 +130,9 @@ protected:
 	vector<Player> players;
 
 	vector<CoinSlot> coinSlots;
+
+	/// Running game lights by trigger.
+	unordered_map<string, Light> lights;
 
 	/// True when a coin from a shared slot waits for any player to start.
 	bool sharedCoin = false;
@@ -109,7 +148,12 @@ protected:
 	void disconnect();
 
 	/**
-	 * Forgets the running game.
+	 * Reads the messages received since the last frame.
+	 */
+	void readMessages();
+
+	/**
+	 * Forgets the running game and releases its lights.
 	 */
 	void clearGame();
 
@@ -145,6 +189,31 @@ protected:
 	void processStart(const string& player);
 
 	/**
+	 * Creates the light for a trigger, from its map or from the element with its name.
+	 * @param trigger
+	 */
+	void addLight(const string& trigger);
+
+	/**
+	 * Sets all the lights for this frame.
+	 */
+	void updateLights();
+
+	/**
+	 * Sets a light for this frame.
+	 * @param trigger
+	 * @param mode Off gives the light back to the profile.
+	 * @param steady true to never blink, even if the profile shows the same color.
+	 */
+	void updateLight(const string& trigger, Modes mode, bool steady = false);
+
+	/**
+	 * @param slot
+	 * @return true if a player that uses the slot can start.
+	 */
+	bool isPaid(const CoinSlot& slot) const;
+
+	/**
 	 * @param number starts at 1.
 	 * @return the player.
 	 * @throws Error if the game does not have that player.
@@ -157,6 +226,10 @@ protected:
 	 * @return the trigger.
 	 */
 	static string input2trigger(const string& input);
+
+	static Modes str2mode(const string& mode);
+
+	static string mode2str(Modes mode);
 
 };
 } // namespace

@@ -46,6 +46,13 @@ bool Color::operator!=(const Color& other) const {
 	return r != other.r or g != other.g or b != other.b;
 }
 
+bool Color::isClose(const Color& other, uint8_t tolerance) const {
+	return
+		std::abs(r - other.r) <= tolerance and
+		std::abs(g - other.g) <= tolerance and
+		std::abs(b - other.b) <= tolerance;
+}
+
 void Color::setR(uint8_t color) {
 	r = color;
 }

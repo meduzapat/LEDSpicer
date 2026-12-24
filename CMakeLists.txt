@@ -221,6 +221,7 @@ set(LEDSPICER_SOURCES
 	src/inputs/Actions.cpp
 	src/inputs/Blinker.cpp
 	src/inputs/Credits.cpp
+	src/inputs/CoinOp.cpp
 	src/inputs/Network.cpp
 	src/devices/Profile.cpp
 	src/devices/transitions/Transition.cpp

@@ -386,6 +386,17 @@ TEST_F(TestColor, EdgeCasesAndErrors) {
 	EXPECT_EQ(c4.getR(), 255);
 }
 
+TEST_F(TestColor, IsClose) {
+	const Color color(100, 100, 100);
+	EXPECT_TRUE(color.isClose(color, 0));
+	EXPECT_TRUE(color.isClose(Color(110, 90, 100), 10));
+	EXPECT_FALSE(color.isClose(Color(100, 100, 111), 10));
+	EXPECT_FALSE(color.isClose(Color(89, 100, 100), 10));
+	EXPECT_TRUE(color.isClose(Color(100 + COLOR_TOLERANCE, 100, 100)));
+	EXPECT_FALSE(color.isClose(Color(101 + COLOR_TOLERANCE, 100, 100)));
+	EXPECT_FALSE(Color(0, 0, 0).isClose(Color(255, 255, 255)));
+}
+
 // Note: draw methods not tested (require cout capture).
 
 // Main function for running tests

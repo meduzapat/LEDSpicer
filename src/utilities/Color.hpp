@@ -28,6 +28,9 @@
 #define Color_On     "On"
 #define Color_Off    "Off"
 
+/// Channel difference that is hard to see.
+#define COLOR_TOLERANCE 32
+
 namespace LEDSpicer::Utilities {
 
 /**
@@ -97,6 +100,14 @@ public:
 	 * @return
 	 */
 	bool operator!=(const Color& other) const;
+
+	/**
+	 * Checks if two colors look alike.
+	 * @param other
+	 * @param tolerance maximum difference per channel.
+	 * @return
+	 */
+	bool isClose(const Color& other, uint8_t tolerance = COLOR_TOLERANCE) const;
 
 	void setR(uint8_t color);
 	void setG(uint8_t color);
