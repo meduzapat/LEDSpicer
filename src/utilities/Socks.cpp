@@ -33,6 +33,8 @@ void Socks::prepare(const string& hostAddress, const string& hostPort, bool bind
 
 	if (socketFB) throw Error("Already prepared");
 
+	this->sockType = sockType;
+
 	if (bind) {
 		// Server Mode.
 		LogInfo("Listening on " + hostAddress + " port " + hostPort);
@@ -92,13 +94,9 @@ bool Socks::send(const string& message) noexcept {
 	if (not socketFB) return false;
 	if (message.empty()) return true;
 
-	string data = message + '\0';
-	const char* ptr = data.c_str();
-	size_t
-		totalSent = 0,
-		totalSize = data.size();
-	while (totalSent < totalSize) {
-		ssize_t sent = ::send(socketFB, ptr + totalSent, totalSize - totalSent, 0);
+	size_t totalSent = 0;
+	while (totalSent < message.size()) {
+		ssize_t sent = ::send(socketFB, message.data() + totalSent, message.size() - totalSent, 0);
 		if (sent <= 0) return false;
 		totalSent += sent;
 	}
@@ -121,17 +119,18 @@ bool Socks::receive(string& buffer) noexcept {
 	// Check pending data size (UDP specific).
 	size_t pending = 0;
 	if (ioctl(socketFB, FIONREAD, &pending) < 0) return false;
-	if (pending == 0) return false;
 
 	// Dynamically allocate buffer based on pending size.
 	string temp;
 	temp.resize(pending);
 	ssize_t n = recv(socketFB, &temp[0], pending, 0);
 
-	if (n <= 0) return false;
+	if (n <= 0) {
+		// An empty read is a closed connection in TCP, an empty message in UDP.
+		if (sockType == SOCK_STREAM) disconnect();
+		return false;
+	}
 
-	// Assume null-terminated; trim null if present.
-	if (n > 0 && temp[n - 1] == '\0') --n;
 	temp.resize(n);
 	buffer = std::move(temp);
 

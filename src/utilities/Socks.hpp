@@ -89,7 +89,7 @@ public:
 	bool send(const string& message) noexcept;
 
 	/**
-	 * Retrieves message.
+	 * Retrieves message, disconnects if the other side closed the connection (TCP).
 	 *
 	 * @param[out] buffer The received message.
 	 * @return true on success (data received), false on fail or no data.
@@ -110,6 +110,9 @@ private:
 
 	/// Socket frame buffer.
 	int socketFB = 0;
+
+	/// Socket type, SOCK_DGRAM (UDP) or SOCK_STREAM (TCP).
+	int sockType = SOCK_DGRAM;
 
 	/// Time value structure.
 	timeval tv = {0, 0};
